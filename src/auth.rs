@@ -12,7 +12,9 @@
 //! [`jwt`](crate::jwt).
 
 use crate::context::Context;
-use crate::crypto::{base64url_decode, base64url_encode, constant_time_eq, pbkdf2_sha256, random_bytes};
+use crate::crypto::{
+    base64url_decode, base64url_encode, constant_time_eq, pbkdf2_sha256, random_bytes,
+};
 use crate::error::HttpError;
 
 /// The work factor of new hashes.
@@ -57,17 +59,28 @@ pub fn verify_password(password: &str, stored: &str) -> bool {
         _ => return false,
     };
     let (salt, expected) = match (base64url_decode(parts[2]), base64url_decode(parts[3])) {
-        (Some(salt), Some(expected)) if !expected.is_empty() && expected.len() <= 64 => (salt, expected),
+        (Some(salt), Some(expected)) if !expected.is_empty() && expected.len() <= 64 => {
+            (salt, expected)
+        }
         _ => return false,
     };
-    let actual = pbkdf2_sha256(password.as_bytes(), salt.as_slice(), iterations, expected.len());
+    let actual = pbkdf2_sha256(
+        password.as_bytes(),
+        salt.as_slice(),
+        iterations,
+        expected.len(),
+    );
     constant_time_eq(actual.as_slice(), expected.as_slice())
 }
 
 /// Whether a hash was made with fewer iterations than `DEFAULT_ITERATIONS`,
 /// so it should be replaced at the next login.
 pub fn needs_rehash(stored: &str) -> bool {
-    match stored.split('$').nth(1).and_then(|text| text.parse::<u32>().ok()) {
+    match stored
+        .split('$')
+        .nth(1)
+        .and_then(|text| text.parse::<u32>().ok())
+    {
         Some(iterations) => iterations < DEFAULT_ITERATIONS,
         None => true,
     }
@@ -97,7 +110,11 @@ pub fn require_login(login_path: &str) -> impl Fn(&mut Context) + Send + Sync + 
                 wanted.push('?');
                 wanted.push_str(c.request.query.as_str());
             }
-            let target = format!("{}?next={}", login_path, crate::url::encode_component(wanted.as_str()));
+            let target = format!(
+                "{}?next={}",
+                login_path,
+                crate::url::encode_component(wanted.as_str())
+            );
             c.redirect(303, target.as_str());
             c.abort();
             return;
@@ -135,7 +152,15 @@ mod tests {
 
     #[test]
     fn malformed_hashes_match_nothing() {
-        for stored in ["", "plain", "pbkdf2-sha256$x$a$b", "md5$1$a$b", "pbkdf2-sha256$99999999$AAAA$AAAA", "pbkdf2-sha256$1$!!$AAAA", "pbkdf2-sha256$1$AAAA$"] {
+        for stored in [
+            "",
+            "plain",
+            "pbkdf2-sha256$x$a$b",
+            "md5$1$a$b",
+            "pbkdf2-sha256$99999999$AAAA$AAAA",
+            "pbkdf2-sha256$1$!!$AAAA",
+            "pbkdf2-sha256$1$AAAA$",
+        ] {
             assert!(!verify_password("pw", stored), "matched {:?}", stored);
         }
     }
@@ -149,15 +174,23 @@ mod tests {
             }
             c.next();
         });
-        app.with(require_auth()).get("/private", |c: &mut Context| c.string(200, "secret"));
-        app.with(require_login("/login")).get("/page", |c: &mut Context| c.string(200, "page"));
+        app.with(require_auth())
+            .get("/private", |c: &mut Context| c.string(200, "secret"));
+        app.with(require_login("/login"))
+            .get("/page", |c: &mut Context| c.string(200, "page"));
         let client = TestClient::new(app);
         assert_eq!(client.get("/private").status, 401);
-        let allowed = client.request(crate::Method::Get, "/private").header("X-User", "1").send();
+        let allowed = client
+            .request(crate::Method::Get, "/private")
+            .header("X-User", "1")
+            .send();
         assert_eq!(allowed.status, 200);
         assert_eq!(allowed.body_text(), "secret");
         let redirect = client.get("/page?tab=2");
         assert_eq!(redirect.status, 303);
-        assert_eq!(redirect.headers.get("location"), Some("/login?next=%2Fpage%3Ftab%3D2"));
+        assert_eq!(
+            redirect.headers.get("location"),
+            Some("/login?next=%2Fpage%3Ftab%3D2")
+        );
     }
 }

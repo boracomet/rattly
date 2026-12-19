@@ -53,7 +53,11 @@ pub fn resource<G: Routes, R: Resource>(routes: &mut G, path: &str, resource: R)
     let shared = Arc::new(resource);
     let base = path.trim_end_matches('/').to_string();
     let item = format!("{}/:id", base);
-    let base = if base.is_empty() { "/".to_string() } else { base };
+    let base = if base.is_empty() {
+        "/".to_string()
+    } else {
+        base
+    };
 
     let r = shared.clone();
     routes.get(base.as_str(), move |c: &mut Context| r.index(c));
@@ -225,7 +229,8 @@ mod tests {
 
     fn check(post: &Post) -> Result<(), HttpError> {
         let mut v = crate::validate::Validator::new();
-        v.required("title", post.title.as_str()).max_len("title", post.title.as_str(), 20);
+        v.required("title", post.title.as_str())
+            .max_len("title", post.title.as_str(), 20);
         v.finish()
     }
 
@@ -233,29 +238,61 @@ mod tests {
     fn json_crud() {
         let mut app = Engine::new();
         let store = Arc::new(Store::<Post>::memory());
-        resource(&mut app.group("/api"), "/posts", crud_json(store.clone()).validate(check));
+        resource(
+            &mut app.group("/api"),
+            "/posts",
+            crud_json(store.clone()).validate(check),
+        );
         let client = TestClient::new(app);
 
-        let created = client.post_json("/api/posts", crate::json!({"title": "Hello", "published": false}));
+        let created = client.post_json(
+            "/api/posts",
+            crate::json!({"title": "Hello", "published": false}),
+        );
         assert_eq!(created.status, 201);
         assert_eq!(created.headers.get("location"), Some("/api/posts/1"));
-        assert_eq!(json_of(&created).get("title").and_then(|v| v.as_str()), Some("Hello"));
+        assert_eq!(
+            json_of(&created).get("title").and_then(|v| v.as_str()),
+            Some("Hello")
+        );
 
-        assert_eq!(client.post_json("/api/posts", crate::json!({"title": "", "published": true})).status, 422);
-        assert_eq!(client.post_json("/api/posts", crate::json!({"published": true})).status, 422);
+        assert_eq!(
+            client
+                .post_json("/api/posts", crate::json!({"title": "", "published": true}))
+                .status,
+            422
+        );
+        assert_eq!(
+            client
+                .post_json("/api/posts", crate::json!({"published": true}))
+                .status,
+            422
+        );
 
         let shown = client.get("/api/posts/1");
         assert_eq!(shown.status, 200);
         assert_eq!(client.get("/api/posts/9").status, 404);
         assert_eq!(client.get("/api/posts/abc").status, 404);
 
-        let patched = client.request(Method::Patch, "/api/posts/1").json(crate::json!({"published": true})).send();
+        let patched = client
+            .request(Method::Patch, "/api/posts/1")
+            .json(crate::json!({"published": true}))
+            .send();
         assert_eq!(patched.status, 200);
         assert_eq!(json_of(&patched).get("published"), Some(&Value::Bool(true)));
-        assert_eq!(json_of(&patched).get("title").and_then(|v| v.as_str()), Some("Hello"));
+        assert_eq!(
+            json_of(&patched).get("title").and_then(|v| v.as_str()),
+            Some("Hello")
+        );
 
-        let put = client.put_json("/api/posts/1", crate::json!({"title": "New", "published": false}));
-        assert_eq!(json_of(&put).get("title").and_then(|v| v.as_str()), Some("New"));
+        let put = client.put_json(
+            "/api/posts/1",
+            crate::json!({"title": "New", "published": false}),
+        );
+        assert_eq!(
+            json_of(&put).get("title").and_then(|v| v.as_str()),
+            Some("New")
+        );
 
         let list = json_of(&client.get("/api/posts?per_page=10"));
         assert_eq!(list.get("total"), Some(&Value::Int(1)));

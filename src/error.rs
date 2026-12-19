@@ -15,7 +15,11 @@ pub struct HttpError {
 
 impl HttpError {
     pub fn new(status: u16, message: &str) -> HttpError {
-        HttpError { status, message: message.to_string(), details: None }
+        HttpError {
+            status,
+            message: message.to_string(),
+            details: None,
+        }
     }
 
     pub fn with_details(mut self, details: Value) -> HttpError {

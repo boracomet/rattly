@@ -50,7 +50,10 @@ pub struct Jwt {
 impl Jwt {
     /// `secret` should be at least 32 random bytes, kept out of the code.
     pub fn new(secret: &[u8]) -> Jwt {
-        Jwt { signer: Hmac::new(secret), leeway: 30 }
+        Jwt {
+            signer: Hmac::new(secret),
+            leeway: 30,
+        }
     }
 
     /// Signs claims. An object without `iat` gets the current time. Set `exp`
@@ -70,7 +73,11 @@ impl Jwt {
     /// A token for an identity, valid for `ttl` seconds: `sub`, `name` and
     /// `roles` hold its fields.
     pub fn sign_identity(&self, identity: &Identity, ttl: u64) -> String {
-        let roles: Vec<Value> = identity.roles.iter().map(|role| Value::String(role.clone())).collect();
+        let roles: Vec<Value> = identity
+            .roles
+            .iter()
+            .map(|role| Value::String(role.clone()))
+            .collect();
         let now = crate::time::unix_now();
         let mut claims = Value::object();
         claims.set("sub", Value::String(identity.id.clone()));
@@ -98,7 +105,10 @@ impl Jwt {
         }
         let signature = base64url_decode(parts[2]).ok_or(JwtError::Malformed)?;
         let signed_length = parts[0].len() + 1 + parts[1].len();
-        if !self.signer.verify(&token.as_bytes()[..signed_length], signature.as_slice()) {
+        if !self
+            .signer
+            .verify(&token.as_bytes()[..signed_length], signature.as_slice())
+        {
             return Err(JwtError::BadSignature);
         }
         let payload_bytes = base64url_decode(parts[1]).ok_or(JwtError::Malformed)?;
@@ -132,9 +142,17 @@ pub fn identity_from_claims(claims: &Value) -> Option<Identity> {
         Value::Int(number) => number.to_string(),
         _ => return None,
     };
-    let name = claims.get("name").and_then(|name| name.as_str()).unwrap_or("").to_string();
+    let name = claims
+        .get("name")
+        .and_then(|name| name.as_str())
+        .unwrap_or("")
+        .to_string();
     let roles = match claims.get("roles").and_then(|roles| roles.as_array()) {
-        Some(items) => items.iter().filter_map(|item| item.as_str()).map(|role| role.to_string()).collect(),
+        Some(items) => items
+            .iter()
+            .filter_map(|item| item.as_str())
+            .map(|role| role.to_string())
+            .collect(),
         None => Vec::new(),
     };
     Some(Identity { id, name, roles })
@@ -190,7 +208,11 @@ pub fn jwt_auth(jwt: Jwt) -> impl Fn(&mut Context) + Send + Sync + 'static {
 pub fn jwt_optional(jwt: Jwt) -> impl Fn(&mut Context) + Send + Sync + 'static {
     move |c: &mut Context| {
         if let Some(token) = bearer_token(c) {
-            match jwt.verify(token.as_str()).ok().and_then(|claims| identity_from_claims(&claims)) {
+            match jwt
+                .verify(token.as_str())
+                .ok()
+                .and_then(|claims| identity_from_claims(&claims))
+            {
                 Some(identity) => c.set_identity(identity),
                 None => {
                     c.set_header("WWW-Authenticate", "Bearer error=\"invalid_token\"");
@@ -214,8 +236,14 @@ mod tests {
         let jwt = Jwt::new(b"your-256-bit-secret");
         let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
         let claims = jwt.verify(token).unwrap();
-        assert_eq!(claims.get("name").and_then(|n| n.as_str()), Some("John Doe"));
-        assert_eq!(Jwt::new(b"other").verify(token), Err(JwtError::BadSignature));
+        assert_eq!(
+            claims.get("name").and_then(|n| n.as_str()),
+            Some("John Doe")
+        );
+        assert_eq!(
+            Jwt::new(b"other").verify(token),
+            Err(JwtError::BadSignature)
+        );
     }
 
     #[test]
@@ -223,10 +251,19 @@ mod tests {
         let jwt = Jwt::new(b"secret");
         let token = jwt.sign_identity(&Identity::new("7", "Ada", &["admin"]), 60);
         let claims = jwt.verify(token.as_str()).unwrap();
-        assert_eq!(identity_from_claims(&claims), Some(Identity::new("7", "Ada", &["admin"])));
+        assert_eq!(
+            identity_from_claims(&claims),
+            Some(Identity::new("7", "Ada", &["admin"]))
+        );
         let now = crate::time::unix_now();
-        assert!(jwt.verify_at(token.as_str(), now + 60 + 29).is_ok(), "within the leeway");
-        assert_eq!(jwt.verify_at(token.as_str(), now + 60 + 31), Err(JwtError::Expired));
+        assert!(
+            jwt.verify_at(token.as_str(), now + 60 + 29).is_ok(),
+            "within the leeway"
+        );
+        assert_eq!(
+            jwt.verify_at(token.as_str(), now + 60 + 31),
+            Err(JwtError::Expired)
+        );
 
         let early = jwt.sign(&crate::json!({"sub": "1", "nbf": now + 3600}));
         assert_eq!(jwt.verify(early.as_str()), Err(JwtError::NotYetValid));
@@ -247,7 +284,10 @@ mod tests {
         assert_eq!(jwt.verify(unsigned.as_str()), Err(JwtError::BadAlgorithm));
 
         let hs512 = base64url_encode(br#"{"alg":"HS512"}"#);
-        assert_eq!(jwt.verify(format!("{}.{}.{}", hs512, parts[1], parts[2]).as_str()), Err(JwtError::BadAlgorithm));
+        assert_eq!(
+            jwt.verify(format!("{}.{}.{}", hs512, parts[1], parts[2]).as_str()),
+            Err(JwtError::BadAlgorithm)
+        );
 
         for bad in ["", "a.b", "a.b.c.d", "!!.!!.!!", "e30.e30"] {
             assert!(jwt.verify(bad).is_err(), "accepted {:?}", bad);
@@ -258,10 +298,14 @@ mod tests {
     fn middleware_sets_identity() {
         let jwt = Jwt::new(b"secret");
         let mut app = Engine::new();
-        app.with(jwt_auth(jwt.clone())).get("/me", |c: &mut Context| {
-            let name = c.identity().map(|identity| identity.name.clone()).unwrap_or_default();
-            c.string(200, name.as_str());
-        });
+        app.with(jwt_auth(jwt.clone()))
+            .get("/me", |c: &mut Context| {
+                let name = c
+                    .identity()
+                    .map(|identity| identity.name.clone())
+                    .unwrap_or_default();
+                c.string(200, name.as_str());
+            });
         let client = TestClient::new(app);
 
         let missing = client.get("/me");
@@ -269,13 +313,22 @@ mod tests {
         assert_eq!(missing.headers.get("www-authenticate"), Some("Bearer"));
 
         let token = jwt.sign_identity(&Identity::new("7", "Ada", &[]), 60);
-        let ok = client.request(crate::Method::Get, "/me").bearer(token.as_str()).send();
+        let ok = client
+            .request(crate::Method::Get, "/me")
+            .bearer(token.as_str())
+            .send();
         assert_eq!(ok.status, 200);
         assert_eq!(ok.body_text(), "Ada");
 
-        let bad = client.request(crate::Method::Get, "/me").bearer("x.y.z").send();
+        let bad = client
+            .request(crate::Method::Get, "/me")
+            .bearer("x.y.z")
+            .send();
         assert_eq!(bad.status, 401);
-        let wrong_scheme = client.request(crate::Method::Get, "/me").header("Authorization", format!("Basic {}", token).as_str()).send();
+        let wrong_scheme = client
+            .request(crate::Method::Get, "/me")
+            .header("Authorization", format!("Basic {}", token).as_str())
+            .send();
         assert_eq!(wrong_scheme.status, 401);
     }
 }

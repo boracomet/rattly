@@ -37,11 +37,19 @@ pub struct Session {
 impl Session {
     /// A new, empty session with a fresh random id.
     pub fn new() -> Session {
-        Session { id: random_token(32), ..Session::default() }
+        Session {
+            id: random_token(32),
+            ..Session::default()
+        }
     }
 
     fn loaded(id: String, data: BTreeMap<String, String>) -> Session {
-        Session { id, data, loaded: true, ..Session::default() }
+        Session {
+            id,
+            data,
+            loaded: true,
+            ..Session::default()
+        }
     }
 
     pub fn id(&self) -> &str {
@@ -139,7 +147,10 @@ impl MemoryStore {
 
     /// How many sessions it holds, expired ones included.
     pub fn len(&self) -> usize {
-        self.entries.lock().map(|entries| entries.len()).unwrap_or(0)
+        self.entries
+            .lock()
+            .map(|entries| entries.len())
+            .unwrap_or(0)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -163,7 +174,10 @@ impl SessionStore for MemoryStore {
             Ok(entries) => entries,
             Err(_) => return,
         };
-        entries.insert(id.to_string(), (data.clone(), now.saturating_add(ttl.as_secs())));
+        entries.insert(
+            id.to_string(),
+            (data.clone(), now.saturating_add(ttl.as_secs())),
+        );
         // Sweep out expired sessions now and then.
         if let Ok(mut saves) = self.saves.lock() {
             *saves = saves.wrapping_add(1);
@@ -229,7 +243,11 @@ impl<S: SessionStore> SessionConfig<S> {
     }
 
     fn sign(&self, id: &str) -> String {
-        format!("{}.{}", id, base64url_encode(&self.signer.sign(id.as_bytes())))
+        format!(
+            "{}.{}",
+            id,
+            base64url_encode(&self.signer.sign(id.as_bytes()))
+        )
     }
 
     /// The id in a cookie's value, if its signature holds.
@@ -248,11 +266,16 @@ impl<S: SessionStore> SessionConfig<S> {
 ///
 /// A visitor gets a cookie only once their session holds something, so
 /// anonymous traffic creates no sessions.
-pub fn sessions<S: SessionStore>(config: SessionConfig<S>) -> impl Fn(&mut Context) + Send + Sync + 'static {
+pub fn sessions<S: SessionStore>(
+    config: SessionConfig<S>,
+) -> impl Fn(&mut Context) + Send + Sync + 'static {
     move |c: &mut Context| {
         let loaded = match c.cookie(config.cookie_name.as_str()) {
             Some(value) => match config.verify(value.as_str()) {
-                Some(id) => config.store.load(id.as_str()).map(|data| Session::loaded(id, data)),
+                Some(id) => config
+                    .store
+                    .load(id.as_str())
+                    .map(|data| Session::loaded(id, data)),
                 None => None,
             },
             None => None,
@@ -278,11 +301,16 @@ pub fn sessions<S: SessionStore>(config: SessionConfig<S>) -> impl Fn(&mut Conte
         }
         // Save what changed, and renew what was there, unless it is empty.
         if (session.changed || session.loaded) && !session.data.is_empty() {
-            config.store.save(session.id.as_str(), &session.data, config.ttl);
-            let cookie = Cookie::new(config.cookie_name.as_str(), config.sign(session.id.as_str()).as_str())
-                .max_age(config.ttl.as_secs())
-                .secure(config.secure)
-                .same_site(config.same_site);
+            config
+                .store
+                .save(session.id.as_str(), &session.data, config.ttl);
+            let cookie = Cookie::new(
+                config.cookie_name.as_str(),
+                config.sign(session.id.as_str()).as_str(),
+            )
+            .max_age(config.ttl.as_secs())
+            .secure(config.secure)
+            .same_site(config.same_site);
             c.set_cookie(cookie);
         } else if session.loaded && session.data.is_empty() {
             config.store.destroy(session.id.as_str());
@@ -348,7 +376,11 @@ pub fn load_identity_from_session() -> impl Fn(&mut Context) + Send + Sync + 'st
                     Some(Identity {
                         id: id.to_string(),
                         name: session.get(USER_NAME).unwrap_or("").to_string(),
-                        roles: roles.split(',').filter(|role| !role.is_empty()).map(|role| role.to_string()).collect(),
+                        roles: roles
+                            .split(',')
+                            .filter(|role| !role.is_empty())
+                            .map(|role| role.to_string())
+                            .collect(),
                     })
                 }
                 None => None,
@@ -374,7 +406,12 @@ mod tests {
         app.use_middleware(sessions(SessionConfig::new(SECRET, store)));
         app.use_middleware(load_identity_from_session());
         app.get("/count", |c: &mut Context| {
-            let count: u64 = c.session().get("n").and_then(|v| v.parse().ok()).unwrap_or(0) + 1;
+            let count: u64 = c
+                .session()
+                .get("n")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0)
+                + 1;
             c.session().set("n", count.to_string().as_str());
             c.string(200, count.to_string().as_str());
         });
@@ -392,7 +429,12 @@ mod tests {
         });
         app.get("/me", |c: &mut Context| {
             let text = match c.identity() {
-                Some(identity) => format!("{} {} {}", identity.id, identity.name, identity.roles.join("+")),
+                Some(identity) => format!(
+                    "{} {} {}",
+                    identity.id,
+                    identity.name,
+                    identity.roles.join("+")
+                ),
                 None => "anonymous".to_string(),
             };
             c.string(200, text.as_str());
@@ -436,11 +478,21 @@ mod tests {
         let cookie = client.cookie("rw_session").unwrap();
         let id = cookie.split('.').next().unwrap().to_string();
         // A bare id, a wrong signature and an id signed with another key.
-        for forged in [id.clone(), format!("{}.AAAA", id), SessionConfig::new(b"other", store.clone()).sign(id.as_str())] {
-            let response = client.request(crate::Method::Get, "/peek").header("Cookie", format!("rw_session={}", forged).as_str()).send();
+        for forged in [
+            id.clone(),
+            format!("{}.AAAA", id),
+            SessionConfig::new(b"other", store.clone()).sign(id.as_str()),
+        ] {
+            let response = client
+                .request(crate::Method::Get, "/peek")
+                .header("Cookie", format!("rw_session={}", forged).as_str())
+                .send();
             assert_eq!(response.body_text(), "none", "accepted {}", forged);
         }
-        let good = client.request(crate::Method::Get, "/peek").header("Cookie", format!("rw_session={}", cookie).as_str()).send();
+        let good = client
+            .request(crate::Method::Get, "/peek")
+            .header("Cookie", format!("rw_session={}", cookie).as_str())
+            .send();
         assert_eq!(good.body_text(), "1");
     }
 
@@ -460,11 +512,18 @@ mod tests {
         assert_eq!(client.get("/peek").body_text(), "1");
 
         let response = client.post_form("/logout", &[]);
-        assert!(response.headers.get("set-cookie").unwrap().contains("Max-Age=0"));
+        assert!(response
+            .headers
+            .get("set-cookie")
+            .unwrap()
+            .contains("Max-Age=0"));
         assert!(store.is_empty());
         assert_eq!(client.get("/me").body_text(), "anonymous");
         // The old cookie no longer works.
-        let replay = client.request(crate::Method::Get, "/me").header("Cookie", format!("rw_session={}", after).as_str()).send();
+        let replay = client
+            .request(crate::Method::Get, "/me")
+            .header("Cookie", format!("rw_session={}", after).as_str())
+            .send();
         assert_eq!(replay.body_text(), "anonymous");
     }
 

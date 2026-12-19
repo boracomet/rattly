@@ -57,7 +57,10 @@ impl Method {
 
     /// Whether a request with this method is expected to change state.
     pub fn is_unsafe(&self) -> bool {
-        matches!(self, Method::Post | Method::Put | Method::Patch | Method::Delete)
+        matches!(
+            self,
+            Method::Post | Method::Put | Method::Patch | Method::Delete
+        )
     }
 }
 
@@ -75,7 +78,9 @@ pub struct Headers {
 
 impl Headers {
     pub fn new() -> Headers {
-        Headers { entries: Vec::new() }
+        Headers {
+            entries: Vec::new(),
+        }
     }
 
     /// The first value of a header.
@@ -115,7 +120,8 @@ impl Headers {
     }
 
     pub fn remove(&mut self, name: &str) {
-        self.entries.retain(|(key, _)| !key.as_str().eq_ignore_ascii_case(name));
+        self.entries
+            .retain(|(key, _)| !key.as_str().eq_ignore_ascii_case(name));
     }
 
     pub fn iter(&self) -> std::slice::Iter<'_, (String, String)> {
@@ -206,7 +212,11 @@ impl Default for Response {
 
 impl Response {
     pub fn new(status: u16) -> Response {
-        Response { status, headers: Headers::new(), body: Vec::new() }
+        Response {
+            status,
+            headers: Headers::new(),
+            body: Vec::new(),
+        }
     }
 
     pub fn body_text(&self) -> String {
@@ -235,13 +245,18 @@ impl Response {
             head.push_str(value.as_str());
             head.push_str("\r\n");
         }
-        let no_body = self.status == 204 || self.status == 304 || (self.status >= 100 && self.status < 200);
+        let no_body =
+            self.status == 204 || self.status == 304 || (self.status >= 100 && self.status < 200);
         if !no_body {
             head.push_str("Content-Length: ");
             head.push_str(self.body.len().to_string().as_str());
             head.push_str("\r\n");
         }
-        head.push_str(if keep_alive { "Connection: keep-alive\r\n" } else { "Connection: close\r\n" });
+        head.push_str(if keep_alive {
+            "Connection: keep-alive\r\n"
+        } else {
+            "Connection: close\r\n"
+        });
         head.push_str("\r\n");
         let mut bytes = head.into_bytes();
         if include_body && !no_body {

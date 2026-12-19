@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- The repository's social preview, on white. Render it to og-light.png at 1280x640:
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
+       --window-size=1280,640 --screenshot=assets/social/og-light.png assets/social/og-light.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    color: #1F1A17;
+    background:
+      radial-gradient(circle at 24% 50%, rgba(95,163,90,.14), transparent 40%),
+      radial-gradient(circle at 94% 6%, rgba(63,142,219,.10), transparent 38%),
+      #FFFFFF;
+    display: flex; align-items: center; gap: 56px; padding: 0 84px;
+    position: relative;
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(31,26,23,.07) 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
+  }
+  .mascot { position: relative; flex: none; width: 400px; image-rendering: pixelated;
+    filter: drop-shadow(0 18px 28px rgba(31,26,23,.16)); }
+  .text { position: relative; }
+  .eyebrow { font: 600 22px/1 ui-monospace, "SF Mono", Menlo, monospace; color: #3C7240; letter-spacing: .04em; }
+  h1 { font-size: 132px; line-height: 1; font-weight: 800; letter-spacing: -.045em; margin: 14px 0 16px; }
+  h1 span { color: #E2A33B; }
+  .tag { font-size: 34px; line-height: 1.25; color: #5A524B; font-weight: 500; max-width: 640px; }
+  .tag b { color: #1F1A17; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; max-width: 660px; }
+  .chip { font: 600 19px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 10px 14px; border-radius: 10px;
+    background: #F6F3EF; border: 1px solid #E7E2DC; color: #2B2521; }
+  .foot { position: absolute; left: 84px; right: 84px; bottom: 34px; display: flex; justify-content: space-between;
+    font: 500 20px/1 ui-monospace, "SF Mono", Menlo, monospace; color: #8A8178; }
+  .foot .badge { color: #B87A1B; }
+</style>
+</head>
+<body>
+  <img class="mascot" src="../mascot/rattly-still.svg" alt="">
+  <div class="text">
+    <div class="eyebrow">rattle_web · v0.1</div>
+    <h1>Rattly<span>.</span></h1>
+    <p class="tag">A <b>Gin-style web framework</b> for <b>Rattle</b>, the language that proves programs correct.</p>
+    <div class="chips">
+      <span class="chip">Routing</span><span class="chip">Middleware</span><span class="chip">JSON</span>
+      <span class="chip">Templates</span><span class="chip">Sessions</span><span class="chip">JWT</span>
+      <span class="chip">RBAC</span><span class="chip">CRUD</span>
+    </div>
+  </div>
+  <div class="foot"><span>github.com/boracomet/rattly</span><span class="badge">std only · zero deps · early stage</span></div>
+</body>
+</html>

@@ -24,14 +24,20 @@ pub struct TestRequest<'a> {
 
 impl TestClient {
     pub fn new(engine: Engine) -> TestClient {
-        TestClient { service: engine.into_service(), cookies: std::sync::Mutex::new(Vec::new()) }
+        TestClient {
+            service: engine.into_service(),
+            cookies: std::sync::Mutex::new(Vec::new()),
+        }
     }
 
     pub fn request(&self, method: Method, target: &str) -> TestRequest<'_> {
         let mut request = Request::new(method, target);
         request.headers.set("Host", "localhost");
         request.remote_addr = "127.0.0.1:40000".to_string();
-        TestRequest { client: self, request }
+        TestRequest {
+            client: self,
+            request,
+        }
     }
 
     pub fn get(&self, target: &str) -> Response {
@@ -64,7 +70,10 @@ impl TestClient {
     /// A cookie that an earlier response set, as the client keeps it.
     pub fn cookie(&self, name: &str) -> Option<String> {
         let cookies = self.cookies.lock().ok()?;
-        cookies.iter().find(|(key, _)| key.as_str() == name).map(|(_, value)| value.clone())
+        cookies
+            .iter()
+            .find(|(key, _)| key.as_str() == name)
+            .map(|(_, value)| value.clone())
     }
 
     fn remember(&self, response: &Response) {
@@ -122,8 +131,13 @@ impl<'a> TestRequest<'a> {
         if !self.request.headers.contains("cookie") {
             if let Ok(cookies) = self.client.cookies.lock() {
                 if !cookies.is_empty() {
-                    let pairs: Vec<String> = cookies.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
-                    self.request.headers.set("Cookie", pairs.join("; ").as_str());
+                    let pairs: Vec<String> = cookies
+                        .iter()
+                        .map(|(k, v)| format!("{}={}", k, v))
+                        .collect();
+                    self.request
+                        .headers
+                        .set("Cookie", pairs.join("; ").as_str());
                 }
             }
         }

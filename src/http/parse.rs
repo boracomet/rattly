@@ -19,7 +19,11 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { max_head: 16 * 1024, max_headers: 100, max_body: 10 * 1024 * 1024 }
+        Limits {
+            max_head: 16 * 1024,
+            max_headers: 100,
+            max_body: 10 * 1024 * 1024,
+        }
     }
 }
 
@@ -63,7 +67,11 @@ pub struct Connection<R: Read> {
 
 impl<R: Read> Connection<R> {
     pub fn new(stream: R) -> Connection<R> {
-        Connection { stream, buffer: Vec::new(), start: 0 }
+        Connection {
+            stream,
+            buffer: Vec::new(),
+            start: 0,
+        }
     }
 
     pub fn get_mut(&mut self) -> &mut R {
@@ -123,7 +131,9 @@ impl<R: Read> Connection<R> {
                 return if self.pending().is_empty() {
                     Err(ParseError::Closed)
                 } else {
-                    Err(ParseError::BadRequest("the connection closed inside the head"))
+                    Err(ParseError::BadRequest(
+                        "the connection closed inside the head",
+                    ))
                 };
             }
         };
@@ -272,7 +282,9 @@ pub fn parse_head(head: &[u8], limits: &Limits) -> Result<Request, ParseError> {
         Ok(text) => text,
         Err(_) => return Err(ParseError::BadRequest("the head is not UTF-8")),
     };
-    let mut lines = text.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line));
+    let mut lines = text
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line));
     let request_line = lines.next().unwrap_or("");
     let mut parts = request_line.split(' ');
     let method_text = parts.next().unwrap_or("");
@@ -368,7 +380,8 @@ mod tests {
 
     #[test]
     fn simple_get() {
-        let request = read_all(b"GET /users/7?sort=name HTTP/1.1\r\nHost: x\r\nAccept: */*\r\n\r\n").unwrap();
+        let request =
+            read_all(b"GET /users/7?sort=name HTTP/1.1\r\nHost: x\r\nAccept: */*\r\n\r\n").unwrap();
         assert_eq!(request.method, Method::Get);
         assert_eq!(request.path, "/users/7");
         assert_eq!(request.query, "sort=name");
@@ -377,7 +390,8 @@ mod tests {
 
     #[test]
     fn body_by_length() {
-        let request = read_all(b"POST /p HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello").unwrap();
+        let request =
+            read_all(b"POST /p HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello").unwrap();
         assert_eq!(request.body, b"hello".to_vec());
     }
 
@@ -395,23 +409,48 @@ mod tests {
         let mut connection = Connection::new(raw);
         assert_eq!(connection.read_head(&limits).unwrap().path, "/a");
         assert_eq!(connection.read_head(&limits).unwrap().path, "/b");
-        assert_eq!(connection.read_head(&limits).unwrap_err(), ParseError::Closed);
+        assert_eq!(
+            connection.read_head(&limits).unwrap_err(),
+            ParseError::Closed
+        );
     }
 
     #[test]
     fn rejects_bad_input() {
-        assert_eq!(read_all(b"GET / HTTP/1.1\r\n\r\n").unwrap_err().status(), Some(400));
-        assert_eq!(read_all(b"BREW / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap_err().status(), Some(501));
-        assert_eq!(read_all(b"GET / HTTP/2.0\r\nHost: x\r\n\r\n").unwrap_err().status(), Some(505));
-        assert_eq!(read_all(b"GET http://x/ HTTP/1.1\r\nHost: x\r\n\r\n").unwrap_err().status(), Some(400));
         assert_eq!(
-            read_all(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab")
+            read_all(b"GET / HTTP/1.1\r\n\r\n").unwrap_err().status(),
+            Some(400)
+        );
+        assert_eq!(
+            read_all(b"BREW / HTTP/1.1\r\nHost: x\r\n\r\n")
+                .unwrap_err()
+                .status(),
+            Some(501)
+        );
+        assert_eq!(
+            read_all(b"GET / HTTP/2.0\r\nHost: x\r\n\r\n")
+                .unwrap_err()
+                .status(),
+            Some(505)
+        );
+        assert_eq!(
+            read_all(b"GET http://x/ HTTP/1.1\r\nHost: x\r\n\r\n")
                 .unwrap_err()
                 .status(),
             Some(400)
         );
         assert_eq!(
-            read_all(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 99999999999\r\n\r\n").unwrap_err().status(),
+            read_all(
+                b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab"
+            )
+            .unwrap_err()
+            .status(),
+            Some(400)
+        );
+        assert_eq!(
+            read_all(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 99999999999\r\n\r\n")
+                .unwrap_err()
+                .status(),
             Some(413)
         );
         assert_eq!(
@@ -427,6 +466,9 @@ mod tests {
         let mut raw = b"GET / HTTP/1.1\r\nHost: x\r\nX-Big: ".to_vec();
         raw.extend(std::iter::repeat(b'a').take(20_000));
         raw.extend_from_slice(b"\r\n\r\n");
-        assert_eq!(read_all(raw.as_slice()).unwrap_err(), ParseError::HeadTooLarge);
+        assert_eq!(
+            read_all(raw.as_slice()).unwrap_err(),
+            ParseError::HeadTooLarge
+        );
     }
 }

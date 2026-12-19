@@ -47,7 +47,9 @@ fn sent_token(c: &Context) -> Option<String> {
     }
     if c.request.content_type().as_str() == "application/x-www-form-urlencoded" {
         let text = std::str::from_utf8(c.request.body.as_slice()).ok()?;
-        return Values::parse(text).get(FIELD).map(|value| value.to_string());
+        return Values::parse(text)
+            .get(FIELD)
+            .map(|value| value.to_string());
     }
     None
 }
@@ -59,13 +61,15 @@ fn sent_token(c: &Context) -> Option<String> {
 /// check `c.form_value("_csrf")` against `c.csrf_token()` in the handler.
 pub fn csrf() -> impl Fn(&mut Context) + Send + Sync + 'static {
     |c: &mut Context| {
-        let is_bearer = c
-            .header("authorization")
-            .map_or(false, |value| value.len() > 7 && value[..7].eq_ignore_ascii_case("bearer "));
+        let is_bearer = c.header("authorization").map_or(false, |value| {
+            value.len() > 7 && value[..7].eq_ignore_ascii_case("bearer ")
+        });
         if c.method().is_unsafe() && !is_bearer {
             let expected = c.session().get(SESSION_KEY).map(|token| token.to_string());
             let valid = match (expected, sent_token(c)) {
-                (Some(expected), Some(sent)) => constant_time_eq(expected.as_bytes(), sent.as_bytes()),
+                (Some(expected), Some(sent)) => {
+                    constant_time_eq(expected.as_bytes(), sent.as_bytes())
+                }
                 _ => false,
             };
             if !valid {
@@ -87,7 +91,10 @@ mod tests {
 
     fn app() -> TestClient {
         let mut app = Engine::new();
-        app.use_middleware(sessions(SessionConfig::new(b"secret secret secret secret", Arc::new(MemoryStore::new()))));
+        app.use_middleware(sessions(SessionConfig::new(
+            b"secret secret secret secret",
+            Arc::new(MemoryStore::new()),
+        )));
         app.use_middleware(csrf());
         app.get("/form", |c: &mut Context| {
             let token = c.csrf_token();
@@ -102,9 +109,21 @@ mod tests {
     fn accepts_the_session_token() {
         let client = app();
         let token = client.get("/form").body_text();
-        assert_eq!(client.get("/form").body_text(), token, "the token stays the same");
-        assert_eq!(client.post_form("/submit", &[("_csrf", token.as_str()), ("x", "1")]).status, 200);
-        let by_header = client.request(crate::Method::Delete, "/thing").header("X-CSRF-Token", token.as_str()).send();
+        assert_eq!(
+            client.get("/form").body_text(),
+            token,
+            "the token stays the same"
+        );
+        assert_eq!(
+            client
+                .post_form("/submit", &[("_csrf", token.as_str()), ("x", "1")])
+                .status,
+            200
+        );
+        let by_header = client
+            .request(crate::Method::Delete, "/thing")
+            .header("X-CSRF-Token", token.as_str())
+            .send();
         assert_eq!(by_header.status, 204);
     }
 
@@ -115,20 +134,34 @@ mod tests {
         assert_eq!(client.post_form("/submit", &[]).status, 403);
         let token = client.get("/form").body_text();
         assert_eq!(client.post_form("/submit", &[]).status, 403);
-        assert_eq!(client.post_form("/submit", &[("_csrf", "wrong")]).status, 403);
-        let json = client.request(crate::Method::Post, "/submit").json(crate::json!({"_csrf": token})).send();
+        assert_eq!(
+            client.post_form("/submit", &[("_csrf", "wrong")]).status,
+            403
+        );
+        let json = client
+            .request(crate::Method::Post, "/submit")
+            .json(crate::json!({"_csrf": token}))
+            .send();
         assert_eq!(json.status, 403, "a JSON body must use the header");
         // Another visitor's token doesn't work in this session.
         let other = app();
         other.get("/form");
-        assert_eq!(other.post_form("/submit", &[("_csrf", token.as_str())]).status, 403);
+        assert_eq!(
+            other
+                .post_form("/submit", &[("_csrf", token.as_str())])
+                .status,
+            403
+        );
     }
 
     #[test]
     fn skips_safe_methods_and_bearer_requests() {
         let client = app();
         assert_eq!(client.get("/form").status, 200);
-        let api = client.request(crate::Method::Post, "/submit").bearer("token").send();
+        let api = client
+            .request(crate::Method::Post, "/submit")
+            .bearer("token")
+            .send();
         assert_eq!(api.status, 200);
     }
 }

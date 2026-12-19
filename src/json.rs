@@ -43,7 +43,10 @@ pub struct JsonError {
 
 impl JsonError {
     pub fn new(message: &str) -> JsonError {
-        JsonError { message: message.to_string(), path: String::new() }
+        JsonError {
+            message: message.to_string(),
+            path: String::new(),
+        }
     }
 
     /// Prefixes the path with an object key.
@@ -332,7 +335,10 @@ const MAX_DEPTH: usize = 128;
 /// Parses JSON text. Trailing text other than whitespace is an error, and so
 /// is nesting deeper than 128 levels.
 pub fn parse(text: &str) -> Result<Value, JsonError> {
-    let mut parser = Parser { bytes: text.as_bytes(), at: 0 };
+    let mut parser = Parser {
+        bytes: text.as_bytes(),
+        at: 0,
+    };
     parser.skip_space();
     let value = parser.value(0)?;
     parser.skip_space();
@@ -561,7 +567,9 @@ impl<'a> Parser<'a> {
                         b'u' => {
                             let mut code = self.hex4()?;
                             if (0xD800..0xDC00).contains(&code) {
-                                if self.peek() == Some(b'\\') && self.bytes.get(self.at + 1) == Some(&b'u') {
+                                if self.peek() == Some(b'\\')
+                                    && self.bytes.get(self.at + 1) == Some(&b'u')
+                                {
                                     self.at += 2;
                                     let low = self.hex4()?;
                                     if !(0xDC00..0xE000).contains(&low) {
@@ -628,7 +636,9 @@ impl ToJson for bool {
 
 impl FromJson for bool {
     fn from_json(value: &Value) -> Result<bool, JsonError> {
-        value.as_bool().ok_or_else(|| JsonError::new("expected true or false"))
+        value
+            .as_bool()
+            .ok_or_else(|| JsonError::new("expected true or false"))
     }
 }
 
@@ -694,7 +704,9 @@ impl ToJson for f64 {
 
 impl FromJson for f64 {
     fn from_json(value: &Value) -> Result<f64, JsonError> {
-        value.as_f64().ok_or_else(|| JsonError::new("expected a number"))
+        value
+            .as_f64()
+            .ok_or_else(|| JsonError::new("expected a number"))
     }
 }
 
@@ -706,7 +718,10 @@ impl ToJson for f32 {
 
 impl FromJson for f32 {
     fn from_json(value: &Value) -> Result<f32, JsonError> {
-        value.as_f64().map(|number| number as f32).ok_or_else(|| JsonError::new("expected a number"))
+        value
+            .as_f64()
+            .map(|number| number as f32)
+            .ok_or_else(|| JsonError::new("expected a number"))
     }
 }
 
@@ -757,7 +772,11 @@ impl<T: ToJson> ToJson for [T] {
 
 impl<T: ToJson> ToJson for BTreeMap<String, T> {
     fn to_json(&self) -> Value {
-        Value::Object(self.iter().map(|(key, value)| (key.clone(), value.to_json())).collect())
+        Value::Object(
+            self.iter()
+                .map(|(key, value)| (key.clone(), value.to_json()))
+                .collect(),
+        )
     }
 }
 
@@ -782,7 +801,10 @@ impl<T: FromJson> FromJson for BTreeMap<String, T> {
             Value::Object(entries) => {
                 let mut out = BTreeMap::new();
                 for (key, item) in entries.iter() {
-                    out.insert(key.clone(), T::from_json(item).map_err(|error| error.in_field(key.as_str()))?);
+                    out.insert(
+                        key.clone(),
+                        T::from_json(item).map_err(|error| error.in_field(key.as_str()))?,
+                    );
                 }
                 Ok(out)
             }
@@ -899,17 +921,33 @@ mod tests {
 
     #[test]
     fn parses_and_writes() {
-        let text = r#"{"a":1,"b":[true,false,null],"c":"x\"y\u00e9\ud83d\ude00","d":-2.5e3,"e":{}}"#;
+        let text =
+            r#"{"a":1,"b":[true,false,null],"c":"x\"y\u00e9\ud83d\ude00","d":-2.5e3,"e":{}}"#;
         let value = parse(text).unwrap();
         assert_eq!(value.get("a"), Some(&Value::Int(1)));
         assert_eq!(value.get("c").and_then(|v| v.as_str()), Some("x\"yé😀"));
         assert_eq!(value.get("d").and_then(|v| v.as_f64()), Some(-2500.0));
-        assert_eq!(value.to_string(), r#"{"a":1,"b":[true,false,null],"c":"x\"yé😀","d":-2500,"e":{}}"#);
+        assert_eq!(
+            value.to_string(),
+            r#"{"a":1,"b":[true,false,null],"c":"x\"yé😀","d":-2500,"e":{}}"#
+        );
     }
 
     #[test]
     fn rejects_bad_json() {
-        for text in ["", "{", "[1,]", "{\"a\" 1}", "01", "1.", "\"\\x\"", "tru", "[1] 2", "\"\u{1}\"", "\"\\ud800\""] {
+        for text in [
+            "",
+            "{",
+            "[1,]",
+            "{\"a\" 1}",
+            "01",
+            "1.",
+            "\"\\x\"",
+            "tru",
+            "[1] 2",
+            "\"\u{1}\"",
+            "\"\\ud800\"",
+        ] {
             assert!(parse(text).is_err(), "accepted {:?}", text);
         }
         let deep = "[".repeat(200) + &"]".repeat(200);
@@ -918,7 +956,10 @@ mod tests {
 
     #[test]
     fn escapes_html_sensitive_characters() {
-        assert_eq!(Value::String("</script>&".to_string()).to_string(), "\"\\u003c/script\\u003e\\u0026\"");
+        assert_eq!(
+            Value::String("</script>&".to_string()).to_string(),
+            "\"\\u003c/script\\u003e\\u0026\""
+        );
     }
 
     #[test]
@@ -955,14 +996,27 @@ mod tests {
     fn json_struct_round_trip() {
         let value = parse(r#"{"title":"Hi","views":3,"tags":["x"]}"#).unwrap();
         let post = Post::from_json(&value).unwrap();
-        assert_eq!(post, Post { title: "Hi".to_string(), views: 3, tags: vec!["x".to_string()], draft: None });
-        assert_eq!(post.to_json().to_string(), r#"{"title":"Hi","views":3,"tags":["x"],"draft":null}"#);
+        assert_eq!(
+            post,
+            Post {
+                title: "Hi".to_string(),
+                views: 3,
+                tags: vec!["x".to_string()],
+                draft: None
+            }
+        );
+        assert_eq!(
+            post.to_json().to_string(),
+            r#"{"title":"Hi","views":3,"tags":["x"],"draft":null}"#
+        );
 
         let missing = Post::from_json(&parse(r#"{"views":3,"tags":[]}"#).unwrap()).unwrap_err();
         assert_eq!(missing.to_string(), "title: is required");
-        let wrong = Post::from_json(&parse(r#"{"title":"a","views":-1,"tags":[1]}"#).unwrap()).unwrap_err();
+        let wrong =
+            Post::from_json(&parse(r#"{"title":"a","views":-1,"tags":[1]}"#).unwrap()).unwrap_err();
         assert_eq!(wrong.to_string(), "views: the number is out of range");
-        let nested = Post::from_json(&parse(r#"{"title":"a","views":1,"tags":["ok",2]}"#).unwrap()).unwrap_err();
+        let nested = Post::from_json(&parse(r#"{"title":"a","views":1,"tags":["ok",2]}"#).unwrap())
+            .unwrap_err();
         assert_eq!(nested.to_string(), "tags[1]: expected a string");
     }
 }

@@ -45,7 +45,9 @@ pub fn permission_matches(granted: &str, wanted: &str) -> bool {
         return true;
     }
     match granted.strip_suffix('*') {
-        Some(prefix) if prefix.ends_with(':') => wanted.starts_with(prefix) && wanted.len() > prefix.len(),
+        Some(prefix) if prefix.ends_with(':') => {
+            wanted.starts_with(prefix) && wanted.len() > prefix.len()
+        }
         _ => false,
     }
 }
@@ -59,7 +61,11 @@ impl Rbac {
     pub fn role(mut self, name: &str, permissions: &[&str]) -> Rbac {
         let role = self.roles.entry(name.to_string()).or_default();
         for permission in permissions {
-            if !role.permissions.iter().any(|own| own.as_str() == *permission) {
+            if !role
+                .permissions
+                .iter()
+                .any(|own| own.as_str() == *permission)
+            {
                 role.permissions.push(permission.to_string());
             }
         }
@@ -104,12 +110,17 @@ impl Rbac {
 
     /// Whether a role, with what it inherits, has a permission.
     pub fn role_can(&self, role: &str, permission: &str) -> bool {
-        self.permissions_of(role).iter().any(|granted| permission_matches(granted.as_str(), permission))
+        self.permissions_of(role)
+            .iter()
+            .any(|granted| permission_matches(granted.as_str(), permission))
     }
 
     /// Whether any of an identity's roles has a permission.
     pub fn can(&self, identity: &Identity, permission: &str) -> bool {
-        identity.roles.iter().any(|role| self.role_can(role.as_str(), permission))
+        identity
+            .roles
+            .iter()
+            .any(|role| self.role_can(role.as_str(), permission))
     }
 }
 
@@ -137,7 +148,9 @@ fn deny(c: &mut Context) {
 pub fn require_role(role: &str) -> impl Fn(&mut Context) + Send + Sync + 'static {
     let role = role.to_string();
     move |c: &mut Context| {
-        if c.identity().map_or(false, |identity| identity.has_role(role.as_str())) {
+        if c.identity()
+            .map_or(false, |identity| identity.has_role(role.as_str()))
+        {
             c.next();
         } else {
             deny(c);
@@ -162,7 +175,10 @@ pub fn require_any_role(roles: &[&str]) -> impl Fn(&mut Context) + Send + Sync +
 }
 
 /// Middleware that lets through an identity with a permission.
-pub fn require_permission(rbac: Arc<Rbac>, permission: &str) -> impl Fn(&mut Context) + Send + Sync + 'static {
+pub fn require_permission(
+    rbac: Arc<Rbac>,
+    permission: &str,
+) -> impl Fn(&mut Context) + Send + Sync + 'static {
     let permission = permission.to_string();
     move |c: &mut Context| {
         if c.can(rbac.as_ref(), permission.as_str()) {
@@ -189,7 +205,12 @@ pub trait Policy<T> {
 }
 
 /// Checks a policy for this request: 401 if anonymous, 403 if not allowed.
-pub fn authorize<T, P: Policy<T>>(c: &Context, policy: &P, action: &str, resource: &T) -> Result<(), HttpError> {
+pub fn authorize<T, P: Policy<T>>(
+    c: &Context,
+    policy: &P,
+    action: &str,
+    resource: &T,
+) -> Result<(), HttpError> {
     match c.identity() {
         None => Err(HttpError::unauthorized("authentication required")),
         Some(identity) => {
@@ -234,7 +255,10 @@ mod tests {
     #[test]
     fn inherits_permissions() {
         let rbac = rbac();
-        assert_eq!(rbac.permissions_of("editor"), vec!["comments:*", "posts:read", "posts:write"]);
+        assert_eq!(
+            rbac.permissions_of("editor"),
+            vec!["comments:*", "posts:read", "posts:write"]
+        );
         assert!(rbac.role_can("chief", "posts:read"), "two levels deep");
         assert!(rbac.role_can("editor", "comments:delete"));
         assert!(!rbac.role_can("viewer", "posts:write"));
@@ -248,7 +272,11 @@ mod tests {
 
     #[test]
     fn survives_cycles() {
-        let rbac = Rbac::new().role("a", &["x"]).role("b", &["y"]).inherit("a", "b").inherit("b", "a");
+        let rbac = Rbac::new()
+            .role("a", &["x"])
+            .role("b", &["y"])
+            .inherit("a", "b")
+            .inherit("b", "a");
         assert_eq!(rbac.permissions_of("a"), vec!["x", "y"]);
     }
 
@@ -270,16 +298,31 @@ mod tests {
         // A stand-in for real authentication: `X-Roles: a,b` as user `X-User`.
         app.use_middleware(|c: &mut Context| {
             if let Some(user) = c.header("x-user").map(|u| u.to_string()) {
-                let roles: Vec<String> = c.header("x-roles").unwrap_or("").split(',').filter(|r| !r.is_empty()).map(|r| r.to_string()).collect();
-                c.set_identity(Identity { id: user.clone(), name: user, roles });
+                let roles: Vec<String> = c
+                    .header("x-roles")
+                    .unwrap_or("")
+                    .split(',')
+                    .filter(|r| !r.is_empty())
+                    .map(|r| r.to_string())
+                    .collect();
+                c.set_identity(Identity {
+                    id: user.clone(),
+                    name: user,
+                    roles,
+                });
             }
             c.next();
         });
-        app.with(require_role("admin")).get("/admin", |c: &mut Context| c.string(200, "admin"));
-        app.with(require_any_role(&["editor", "admin"])).get("/desk", |c: &mut Context| c.string(200, "desk"));
-        app.with(require_permission(rbac.clone(), "posts:write")).post("/posts", |c: &mut Context| c.string(201, "made"));
+        app.with(require_role("admin"))
+            .get("/admin", |c: &mut Context| c.string(200, "admin"));
+        app.with(require_any_role(&["editor", "admin"]))
+            .get("/desk", |c: &mut Context| c.string(200, "desk"));
+        app.with(require_permission(rbac.clone(), "posts:write"))
+            .post("/posts", |c: &mut Context| c.string(201, "made"));
         app.put("/posts/:author", |c: &mut Context| -> HandlerResult {
-            let post = Post { author: c.param("author").to_string() };
+            let post = Post {
+                author: c.param("author").to_string(),
+            };
             authorize(c, &PostPolicy, "update", &post)?;
             c.string(200, "updated");
             Ok(())
@@ -287,8 +330,19 @@ mod tests {
         TestClient::new(app)
     }
 
-    fn as_user(client: &TestClient, method: crate::Method, path: &str, user: &str, roles: &str) -> u16 {
-        client.request(method, path).header("X-User", user).header("X-Roles", roles).send().status
+    fn as_user(
+        client: &TestClient,
+        method: crate::Method,
+        path: &str,
+        user: &str,
+        roles: &str,
+    ) -> u16 {
+        client
+            .request(method, path)
+            .header("X-User", user)
+            .header("X-Roles", roles)
+            .send()
+            .status
     }
 
     #[test]

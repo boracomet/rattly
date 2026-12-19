@@ -87,7 +87,11 @@ impl Cookie {
         }
         if let Some(seconds) = self.max_age {
             out.push_str(format!("; Max-Age={}", seconds).as_str());
-            let expires = if seconds == 0 { 0 } else { crate::time::unix_now() + seconds };
+            let expires = if seconds == 0 {
+                0
+            } else {
+                crate::time::unix_now() + seconds
+            };
             out.push_str("; Expires=");
             out.push_str(crate::time::http_date(expires).as_str());
         }
@@ -108,11 +112,16 @@ impl Cookie {
 }
 
 fn valid_name(name: &str) -> bool {
-    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
 }
 
 fn valid_value(value: &str) -> bool {
-    value.bytes().all(|byte| byte > 0x20 && byte < 0x7f && byte != b'"' && byte != b',' && byte != b';' && byte != b'\\')
+    value.bytes().all(|byte| {
+        byte > 0x20 && byte < 0x7f && byte != b'"' && byte != b',' && byte != b';' && byte != b'\\'
+    })
 }
 
 /// Parses a `Cookie` header into pairs.
@@ -152,9 +161,14 @@ impl Context {
     /// value first, as `url::encode_component` or base64url does.
     pub fn set_cookie(&mut self, cookie: Cookie) {
         if !valid_name(cookie.name.as_str()) || !valid_value(cookie.value.as_str()) {
-            panic!("rattle-web: cookie {:?} has a name or a value that needs encoding", cookie.name);
+            panic!(
+                "rattle-web: cookie {:?} has a name or a value that needs encoding",
+                cookie.name
+            );
         }
-        self.response.headers.append("Set-Cookie", cookie.to_header().as_str());
+        self.response
+            .headers
+            .append("Set-Cookie", cookie.to_header().as_str());
     }
 
     /// Tells the browser to delete a cookie.

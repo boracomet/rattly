@@ -80,7 +80,11 @@ where
 /// The default error page: JSON, or a small HTML page for browsers.
 pub fn default_error_renderer(context: &mut Context, error: &HttpError) {
     if context.wants_html() {
-        let title = format!("{} {}", error.status, crate::http::status_text(error.status));
+        let title = format!(
+            "{} {}",
+            error.status,
+            crate::http::status_text(error.status)
+        );
         let page = format!(
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title}</title>\
              <style>body{{font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;color:#222}}\
@@ -123,7 +127,9 @@ impl Engine {
     /// An engine with no middleware.
     pub fn new() -> Engine {
         let mut handlers: Vec<Handler> = Vec::new();
-        handlers.push(boxed(|c: &mut Context| c.fail(HttpError::not_found("not found"))));
+        handlers.push(boxed(|c: &mut Context| {
+            c.fail(HttpError::not_found("not found"))
+        }));
         handlers.push(boxed(|c: &mut Context| {
             let allow = allow_header(c);
             c.set_header("Allow", allow.as_str());
@@ -194,7 +200,11 @@ impl Engine {
 
     /// A group of routes under a prefix, with middleware of its own.
     pub fn group(&mut self, prefix: &str) -> Group<'_> {
-        Group { engine: self, prefix: join_paths("", prefix), middleware: Vec::new() }
+        Group {
+            engine: self,
+            prefix: join_paths("", prefix),
+            middleware: Vec::new(),
+        }
     }
 
     /// A group with no prefix and one middleware, for a guarded route:
@@ -217,7 +227,9 @@ impl Engine {
     /// Freezes the routes into a service that can answer requests, as the
     /// server and tests do.
     pub fn into_service(self) -> Service {
-        Service { shared: Arc::new(self.shared) }
+        Service {
+            shared: Arc::new(self.shared),
+        }
     }
 
     /// Serves on an address such as `0.0.0.0:8080`, until the process ends.
@@ -388,7 +400,10 @@ impl<'a> Routes for Group<'a> {
         let mut chain = self.middleware.clone();
         chain.push(id);
         let pattern = join_paths(self.prefix.as_str(), path);
-        self.engine.shared.router.add(method, pattern.as_str(), chain);
+        self.engine
+            .shared
+            .router
+            .add(method, pattern.as_str(), chain);
     }
 }
 
@@ -408,7 +423,11 @@ impl Service {
             found = shared.router.find(Method::Get, request.path.as_str());
         }
         let (mut chain, params, pattern) = match found {
-            Some(found) => (found.route.chain.clone(), found.params, found.route.pattern.clone()),
+            Some(found) => (
+                found.route.chain.clone(),
+                found.params,
+                found.route.pattern.clone(),
+            ),
             None => {
                 let mut allowed = shared.router.allowed(request.path.as_str());
                 if method == Method::Head {
@@ -449,7 +468,8 @@ impl Service {
             let limit = self.shared.config.max_connections;
             if active.load(Ordering::SeqCst) >= limit {
                 let mut busy = Response::new(503);
-                busy.headers.set("Content-Type", "text/plain; charset=utf-8");
+                busy.headers
+                    .set("Content-Type", "text/plain; charset=utf-8");
                 busy.headers.set("Retry-After", "1");
                 busy.body = b"server busy\n".to_vec();
                 let _ = (&stream).write_all(busy.to_bytes(false, true).as_slice());
@@ -480,7 +500,11 @@ impl Service {
             Ok(address) => address.to_string(),
             Err(_) => String::new(),
         };
-        let limits = Limits { max_head: config.max_head, max_headers: 100, max_body: config.max_body };
+        let limits = Limits {
+            max_head: config.max_head,
+            max_headers: 100,
+            max_body: config.max_body,
+        };
         let mut connection = Connection::new(&stream);
         let mut writer = &stream;
         let mut served = 0usize;
@@ -514,8 +538,15 @@ impl Service {
             let keep_alive = request.keep_alive() && served < config.max_requests_per_connection;
             let is_head = request.method == Method::Head;
             let response = self.handle(request);
-            let keep_alive = keep_alive && !response.headers.get("connection").map_or(false, |v| v.eq_ignore_ascii_case("close"));
-            if writer.write_all(response.to_bytes(keep_alive, !is_head).as_slice()).is_err() {
+            let keep_alive = keep_alive
+                && !response
+                    .headers
+                    .get("connection")
+                    .map_or(false, |v| v.eq_ignore_ascii_case("close"));
+            if writer
+                .write_all(response.to_bytes(keep_alive, !is_head).as_slice())
+                .is_err()
+            {
                 return;
             }
             let _ = writer.flush();
@@ -529,9 +560,13 @@ impl Service {
 fn answer_parse_error(writer: &mut &TcpStream, error: &ParseError) {
     if let Some(status) = error.status() {
         let mut response = Response::new(status);
-        response.headers.set("Content-Type", "text/plain; charset=utf-8");
+        response
+            .headers
+            .set("Content-Type", "text/plain; charset=utf-8");
         let text = match error {
-            ParseError::BadRequest(reason) => format!("{}: {}\n", crate::http::status_text(status), reason),
+            ParseError::BadRequest(reason) => {
+                format!("{}: {}\n", crate::http::status_text(status), reason)
+            }
             _ => format!("{}\n", crate::http::status_text(status)),
         };
         response.body = text.into_bytes();

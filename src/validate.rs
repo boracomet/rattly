@@ -33,10 +33,17 @@ pub fn is_email(text: &str) -> bool {
     if local.is_empty() || local.len() > 64 || local.contains('@') {
         return false;
     }
-    if domain.len() < 3 || !domain.contains('.') || domain.starts_with('.') || domain.ends_with('.') || domain.contains("..") {
+    if domain.len() < 3
+        || !domain.contains('.')
+        || domain.starts_with('.')
+        || domain.ends_with('.')
+        || domain.contains("..")
+    {
         return false;
     }
-    domain.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '.')
+    domain
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '-' || c == '.')
 }
 
 impl Validator {
@@ -46,9 +53,15 @@ impl Validator {
 
     /// Records an error for a field.
     pub fn add(&mut self, field: &str, message: &str) -> &mut Validator {
-        match self.errors.iter_mut().find(|(name, _)| name.as_str() == field) {
+        match self
+            .errors
+            .iter_mut()
+            .find(|(name, _)| name.as_str() == field)
+        {
             Some((_, messages)) => messages.push(message.to_string()),
-            None => self.errors.push((field.to_string(), vec![message.to_string()])),
+            None => self
+                .errors
+                .push((field.to_string(), vec![message.to_string()])),
         }
         self
     }
@@ -64,7 +77,10 @@ impl Validator {
     /// At least `min` characters.
     pub fn min_len(&mut self, field: &str, value: &str, min: usize) -> &mut Validator {
         if !value.is_empty() && value.chars().count() < min {
-            self.add(field, format!("must be at least {} characters", min).as_str());
+            self.add(
+                field,
+                format!("must be at least {} characters", min).as_str(),
+            );
         }
         self
     }
@@ -72,7 +88,10 @@ impl Validator {
     /// At most `max` characters.
     pub fn max_len(&mut self, field: &str, value: &str, max: usize) -> &mut Validator {
         if value.chars().count() > max {
-            self.add(field, format!("must be at most {} characters", max).as_str());
+            self.add(
+                field,
+                format!("must be at most {} characters", max).as_str(),
+            );
         }
         self
     }
@@ -87,7 +106,10 @@ impl Validator {
     /// The value must be one of `choices`.
     pub fn one_of(&mut self, field: &str, value: &str, choices: &[&str]) -> &mut Validator {
         if !value.is_empty() && !choices.contains(&value) {
-            self.add(field, format!("must be one of: {}", choices.join(", ")).as_str());
+            self.add(
+                field,
+                format!("must be one of: {}", choices.join(", ")).as_str(),
+            );
         }
         self
     }
@@ -109,7 +131,13 @@ impl Validator {
     }
 
     /// A check of your own: `predicate` must hold, or `message` is recorded.
-    pub fn matches<P: Fn(&str) -> bool>(&mut self, field: &str, value: &str, predicate: P, message: &str) -> &mut Validator {
+    pub fn matches<P: Fn(&str) -> bool>(
+        &mut self,
+        field: &str,
+        value: &str,
+        predicate: P,
+        message: &str,
+    ) -> &mut Validator {
         if !value.is_empty() && !predicate(value) {
             self.add(field, message);
         }
@@ -137,7 +165,10 @@ impl Validator {
     pub fn to_json(&self) -> Value {
         let mut details = Value::object();
         for (field, messages) in self.errors.iter() {
-            details.set(field.as_str(), Value::Array(messages.iter().map(|m| Value::String(m.clone())).collect()));
+            details.set(
+                field.as_str(),
+                Value::Array(messages.iter().map(|m| Value::String(m.clone())).collect()),
+            );
         }
         details
     }
@@ -167,7 +198,12 @@ mod tests {
             .one_of("role", "root", &["admin", "editor"])
             .range("age", 200, 0, 150)
             .range_f64("score", f64::NAN, 0.0, 1.0)
-            .matches("slug", "Bad Slug", |s| s.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "must be a slug")
+            .matches(
+                "slug",
+                "Bad Slug",
+                |s| s.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
+                "must be a slug",
+            )
             .check("terms", false, "must be accepted");
         assert!(!v.is_valid());
         let error = v.finish().unwrap_err();
@@ -181,7 +217,9 @@ mod tests {
     #[test]
     fn passes_good_input() {
         let mut v = Validator::new();
-        v.required("name", "Ada").email("email", "ada@example.com").range("n", 5, 1, 10);
+        v.required("name", "Ada")
+            .email("email", "ada@example.com")
+            .range("n", 5, 1, 10);
         assert!(v.finish().is_ok());
     }
 
@@ -190,7 +228,9 @@ mod tests {
         for good in ["a@b.co", "first.last+tag@sub.example.org"] {
             assert!(is_email(good), "{}", good);
         }
-        for bad in ["", "a", "a@b", "@b.co", "a@.co", "a@b..co", "a b@c.co", "a@b.co.", "a@@b.co"] {
+        for bad in [
+            "", "a", "a@b", "@b.co", "a@.co", "a@b..co", "a b@c.co", "a@b.co.", "a@@b.co",
+        ] {
             assert!(!is_email(bad), "{}", bad);
         }
     }

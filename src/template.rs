@@ -27,7 +27,9 @@ use std::fmt;
 
 const MAX_DEPTH: usize = 32;
 
-const FILTERS: [&str; 9] = ["upper", "lower", "trim", "length", "default", "json", "date", "truncate", "join"];
+const FILTERS: [&str; 9] = [
+    "upper", "lower", "trim", "length", "default", "json", "date", "truncate", "join",
+];
 
 /// Escapes text for HTML element content and quoted attributes.
 pub fn escape_html(text: &str) -> String {
@@ -56,7 +58,11 @@ pub struct TemplateError {
 
 impl TemplateError {
     fn new(template: &str, line: usize, message: &str) -> TemplateError {
-        TemplateError { template: template.to_string(), line, message: message.to_string() }
+        TemplateError {
+            template: template.to_string(),
+            line,
+            message: message.to_string(),
+        }
     }
 }
 
@@ -85,11 +91,31 @@ enum Expr {
 #[derive(Clone, Debug)]
 enum Node {
     Text(String),
-    Output { expr: Expr, raw: bool, line: usize },
-    If { branches: Vec<(Expr, Vec<Node>, usize)>, otherwise: Vec<Node> },
-    For { key: Option<String>, item: String, expr: Expr, body: Vec<Node>, otherwise: Vec<Node>, line: usize },
-    Include { name: String, line: usize },
-    Block { name: String, body: Vec<Node> },
+    Output {
+        expr: Expr,
+        raw: bool,
+        line: usize,
+    },
+    If {
+        branches: Vec<(Expr, Vec<Node>, usize)>,
+        otherwise: Vec<Node>,
+    },
+    For {
+        key: Option<String>,
+        item: String,
+        expr: Expr,
+        body: Vec<Node>,
+        otherwise: Vec<Node>,
+        line: usize,
+    },
+    Include {
+        name: String,
+        line: usize,
+    },
+    Block {
+        name: String,
+        body: Vec<Node>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -130,19 +156,26 @@ fn lex(name: &str, source: &str) -> Result<Vec<Piece>, TemplateError> {
             pieces.push(Piece::Text(text.to_string()));
         }
         line += text.matches('\n').count();
-        let (open, close) = if bytes[at + 1] == b'{' && at + 2 < bytes.len() && bytes[at + 2] == b'{' {
-            (3, "}}}")
-        } else if bytes[at + 1] == b'{' {
-            (2, "}}")
-        } else if bytes[at + 1] == b'%' {
-            (2, "%}")
-        } else {
-            (2, "#}")
-        };
+        let (open, close) =
+            if bytes[at + 1] == b'{' && at + 2 < bytes.len() && bytes[at + 2] == b'{' {
+                (3, "}}}")
+            } else if bytes[at + 1] == b'{' {
+                (2, "}}")
+            } else if bytes[at + 1] == b'%' {
+                (2, "%}")
+            } else {
+                (2, "#}")
+            };
         let inner_start = at + open;
         let end = match source[inner_start..].find(close) {
             Some(offset) => inner_start + offset,
-            None => return Err(TemplateError::new(name, line, format!("unclosed tag, expected {}", close).as_str())),
+            None => {
+                return Err(TemplateError::new(
+                    name,
+                    line,
+                    format!("unclosed tag, expected {}", close).as_str(),
+                ))
+            }
         };
         let inner = &source[inner_start..end];
         match close {
@@ -224,7 +257,9 @@ fn tokenize(text: &str) -> Result<Vec<Tok>, String> {
                 return Err("an unterminated string".to_string());
             }
             tokens.push(Tok::Str(out));
-        } else if c.is_ascii_digit() || (c == '-' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit()) {
+        } else if c.is_ascii_digit()
+            || (c == '-' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit())
+        {
             let start = i;
             i += 1;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
@@ -240,7 +275,9 @@ fn tokenize(text: &str) -> Result<Vec<Tok>, String> {
             }
         } else if c.is_alphanumeric() || c == '_' || c == '.' {
             let start = i;
-            while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '.') {
+            while i < chars.len()
+                && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '.')
+            {
                 i += 1;
             }
             tokens.push(Tok::Word(chars[start..i].iter().collect()));
@@ -366,7 +403,11 @@ impl ExprParser {
                     return Err(format!("unexpected `{}`", word));
                 }
                 self.at += 1;
-                let parts: Vec<String> = word.as_str().split('.').map(|part| part.to_string()).collect();
+                let parts: Vec<String> = word
+                    .as_str()
+                    .split('.')
+                    .map(|part| part.to_string())
+                    .collect();
                 if parts.iter().any(|part| part.is_empty()) {
                     return Err(format!("a bad name `{}`", word));
                 }
@@ -482,7 +523,10 @@ impl<'a> NodeParser<'a> {
                             }
                         }
                     }
-                    nodes.push(Node::If { branches, otherwise });
+                    nodes.push(Node::If {
+                        branches,
+                        otherwise,
+                    });
                 }
                 "for" => {
                     let in_at = match rest.find(" in ") {
@@ -490,7 +534,8 @@ impl<'a> NodeParser<'a> {
                         None => return Err(self.error(line, "expected {% for item in list %}")),
                     };
                     let names: Vec<&str> = rest[..in_at].split(',').map(|n| n.trim()).collect();
-                    if names.is_empty() || names.len() > 2 || !names.iter().all(|n| valid_ident(n)) {
+                    if names.is_empty() || names.len() > 2 || !names.iter().all(|n| valid_ident(n))
+                    {
                         return Err(self.error(line, "expected one or two names before `in`"));
                     }
                     let (key, item) = if names.len() == 2 {
@@ -501,10 +546,19 @@ impl<'a> NodeParser<'a> {
                     let expr = self.expr(&rest[in_at + 4..], line)?;
                     let (body, end) = self.until(&["else", "endfor"], line)?;
                     let otherwise = match end {
-                        Some((end, _, _)) if end.as_str() == "else" => self.until(&["endfor"], line)?.0,
+                        Some((end, _, _)) if end.as_str() == "else" => {
+                            self.until(&["endfor"], line)?.0
+                        }
                         _ => Vec::new(),
                     };
-                    nodes.push(Node::For { key, item, expr, body, otherwise, line });
+                    nodes.push(Node::For {
+                        key,
+                        item,
+                        expr,
+                        body,
+                        otherwise,
+                        line,
+                    });
                 }
                 "include" => match parse_string_literal(rest) {
                     Some(name) => nodes.push(Node::Include { name, line }),
@@ -549,9 +603,17 @@ impl<'a> NodeParser<'a> {
 
 fn compile(name: &str, source: &str) -> Result<Template, TemplateError> {
     let pieces = lex(name, source)?;
-    let mut parser = NodeParser { name, pieces, at: 0, extends: None };
+    let mut parser = NodeParser {
+        name,
+        pieces,
+        at: 0,
+        extends: None,
+    };
     let (nodes, _) = parser.until(&[], 0)?;
-    Ok(Template { nodes, extends: parser.extends })
+    Ok(Template {
+        nodes,
+        extends: parser.extends,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -582,7 +644,9 @@ fn to_text(value: &Value) -> String {
 
 fn equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
-        (Value::Int(_), Value::Float(_)) | (Value::Float(_), Value::Int(_)) => left.as_f64() == right.as_f64(),
+        (Value::Int(_), Value::Float(_)) | (Value::Float(_), Value::Int(_)) => {
+            left.as_f64() == right.as_f64()
+        }
         _ => left == right,
     }
 }
@@ -595,7 +659,12 @@ struct Scope<'a> {
 impl<'a> Scope<'a> {
     fn lookup(&self, path: &[String]) -> Value {
         let first = path[0].as_str();
-        let mut current = match self.locals.iter().rev().find(|(name, _)| name.as_str() == first) {
+        let mut current = match self
+            .locals
+            .iter()
+            .rev()
+            .find(|(name, _)| name.as_str() == first)
+        {
             Some((_, value)) => value.clone(),
             None => self.root.get(first).cloned().unwrap_or(Value::Null),
         };
@@ -656,7 +725,10 @@ fn apply_filter(value: Value, name: &str, args: &[Value]) -> Result<Value, Strin
             }
         }
         "join" => {
-            let separator = args.first().map(to_text).unwrap_or_else(|| ", ".to_string());
+            let separator = args
+                .first()
+                .map(to_text)
+                .unwrap_or_else(|| ", ".to_string());
             match &value {
                 Value::Array(items) => {
                     let parts: Vec<String> = items.iter().map(to_text).collect();
@@ -673,29 +745,45 @@ fn eval(expr: &Expr, scope: &Scope<'_>) -> Result<Value, String> {
     Ok(match expr {
         Expr::Lit(value) => value.clone(),
         Expr::Path(path) => scope.lookup(path.as_slice()),
-        Expr::Filter(inner, name, args) => apply_filter(eval(inner, scope)?, name.as_str(), args.as_slice())?,
+        Expr::Filter(inner, name, args) => {
+            apply_filter(eval(inner, scope)?, name.as_str(), args.as_slice())?
+        }
         Expr::Not(inner) => Value::Bool(!truthy(&eval(inner, scope)?)),
-        Expr::And(left, right) => Value::Bool(truthy(&eval(left, scope)?) && truthy(&eval(right, scope)?)),
-        Expr::Or(left, right) => Value::Bool(truthy(&eval(left, scope)?) || truthy(&eval(right, scope)?)),
+        Expr::And(left, right) => {
+            Value::Bool(truthy(&eval(left, scope)?) && truthy(&eval(right, scope)?))
+        }
+        Expr::Or(left, right) => {
+            Value::Bool(truthy(&eval(left, scope)?) || truthy(&eval(right, scope)?))
+        }
         Expr::Eq(left, right) => Value::Bool(equal(&eval(left, scope)?, &eval(right, scope)?)),
         Expr::Ne(left, right) => Value::Bool(!equal(&eval(left, scope)?, &eval(right, scope)?)),
     })
 }
 
-fn collect_blocks<'t>(template: &'t str, nodes: &'t [Node], into: &mut HashMap<String, (&'t str, &'t [Node])>) {
+fn collect_blocks<'t>(
+    template: &'t str,
+    nodes: &'t [Node],
+    into: &mut HashMap<String, (&'t str, &'t [Node])>,
+) {
     for node in nodes {
         match node {
             Node::Block { name, body } => {
-                into.entry(name.clone()).or_insert((template, body.as_slice()));
+                into.entry(name.clone())
+                    .or_insert((template, body.as_slice()));
                 collect_blocks(template, body.as_slice(), into);
             }
-            Node::If { branches, otherwise } => {
+            Node::If {
+                branches,
+                otherwise,
+            } => {
                 for (_, body, _) in branches {
                     collect_blocks(template, body.as_slice(), into);
                 }
                 collect_blocks(template, otherwise.as_slice(), into);
             }
-            Node::For { body, otherwise, .. } => {
+            Node::For {
+                body, otherwise, ..
+            } => {
                 collect_blocks(template, body.as_slice(), into);
                 collect_blocks(template, otherwise.as_slice(), into);
             }
@@ -708,7 +796,9 @@ type Overrides<'t> = HashMap<String, (&'t str, &'t [Node])>;
 
 impl Templates {
     pub fn new() -> Templates {
-        Templates { map: HashMap::new() }
+        Templates {
+            map: HashMap::new(),
+        }
     }
 
     /// Compiles a template and stores it under a name.
@@ -731,13 +821,25 @@ impl Templates {
         let shown = folder.display().to_string();
         let entries = match std::fs::read_dir(folder) {
             Ok(entries) => entries,
-            Err(error) => return Err(TemplateError::new(shown.as_str(), 0, error.to_string().as_str())),
+            Err(error) => {
+                return Err(TemplateError::new(
+                    shown.as_str(),
+                    0,
+                    error.to_string().as_str(),
+                ))
+            }
         };
         let mut paths = Vec::new();
         for entry in entries {
             match entry {
                 Ok(entry) => paths.push(entry.path()),
-                Err(error) => return Err(TemplateError::new(shown.as_str(), 0, error.to_string().as_str())),
+                Err(error) => {
+                    return Err(TemplateError::new(
+                        shown.as_str(),
+                        0,
+                        error.to_string().as_str(),
+                    ))
+                }
             }
         }
         paths.sort();
@@ -749,13 +851,23 @@ impl Templates {
             if file_name.as_str().starts_with('.') {
                 continue;
             }
-            let name = if prefix.is_empty() { file_name.clone() } else { format!("{}/{}", prefix, file_name) };
+            let name = if prefix.is_empty() {
+                file_name.clone()
+            } else {
+                format!("{}/{}", prefix, file_name)
+            };
             if path.is_dir() {
                 self.load_from(&path, name.as_str())?;
             } else {
                 let source = match std::fs::read_to_string(&path) {
                     Ok(source) => source,
-                    Err(error) => return Err(TemplateError::new(name.as_str(), 0, error.to_string().as_str())),
+                    Err(error) => {
+                        return Err(TemplateError::new(
+                            name.as_str(),
+                            0,
+                            error.to_string().as_str(),
+                        ))
+                    }
                 };
                 self.add(name.as_str(), source.as_str())?;
             }
@@ -776,7 +888,10 @@ impl Templates {
     /// Renders a template with data.
     pub fn render(&self, name: &str, data: &Value) -> Result<String, TemplateError> {
         let mut out = String::new();
-        let mut scope = Scope { root: data, locals: Vec::new() };
+        let mut scope = Scope {
+            root: data,
+            locals: Vec::new(),
+        };
         self.render_template(name, &mut scope, &HashMap::new(), &mut out, 0, None)?;
         Ok(out)
     }
@@ -794,19 +909,41 @@ impl Templates {
             Some(found) => found,
             None => {
                 let (origin, line) = from.unwrap_or((name, 0));
-                return Err(TemplateError::new(origin, line, format!("template `{}` not found", name).as_str()));
+                return Err(TemplateError::new(
+                    origin,
+                    line,
+                    format!("template `{}` not found", name).as_str(),
+                ));
             }
         };
         if depth > MAX_DEPTH {
-            return Err(TemplateError::new(name, 0, "includes or extends nest too deeply"));
+            return Err(TemplateError::new(
+                name,
+                0,
+                "includes or extends nest too deeply",
+            ));
         }
         match &template.extends {
             Some((parent, line)) => {
                 let mut merged = overrides.clone();
                 collect_blocks(key.as_str(), template.nodes.as_slice(), &mut merged);
-                self.render_template(parent.as_str(), scope, &merged, out, depth + 1, Some((key.as_str(), *line)))
+                self.render_template(
+                    parent.as_str(),
+                    scope,
+                    &merged,
+                    out,
+                    depth + 1,
+                    Some((key.as_str(), *line)),
+                )
             }
-            None => self.render_nodes(key.as_str(), template.nodes.as_slice(), scope, overrides, out, depth),
+            None => self.render_nodes(
+                key.as_str(),
+                template.nodes.as_slice(),
+                scope,
+                overrides,
+                out,
+                depth,
+            ),
         }
     }
 
@@ -823,7 +960,8 @@ impl Templates {
             match node {
                 Node::Text(text) => out.push_str(text.as_str()),
                 Node::Output { expr, raw, line } => {
-                    let value = eval(expr, scope).map_err(|message| TemplateError::new(name, *line, message.as_str()))?;
+                    let value = eval(expr, scope)
+                        .map_err(|message| TemplateError::new(name, *line, message.as_str()))?;
                     let text = to_text(&value);
                     if *raw {
                         out.push_str(text.as_str());
@@ -831,7 +969,10 @@ impl Templates {
                         out.push_str(escape_html(text.as_str()).as_str());
                     }
                 }
-                Node::If { branches, otherwise } => {
+                Node::If {
+                    branches,
+                    otherwise,
+                } => {
                     let mut chosen: Option<&[Node]> = None;
                     for (condition, body, line) in branches {
                         let value = eval(condition, scope)
@@ -844,20 +985,44 @@ impl Templates {
                     let body = chosen.unwrap_or(otherwise.as_slice());
                     self.render_nodes(name, body, scope, overrides, out, depth)?;
                 }
-                Node::For { key, item, expr, body, otherwise, line } => {
-                    let value = eval(expr, scope).map_err(|message| TemplateError::new(name, *line, message.as_str()))?;
+                Node::For {
+                    key,
+                    item,
+                    expr,
+                    body,
+                    otherwise,
+                    line,
+                } => {
+                    let value = eval(expr, scope)
+                        .map_err(|message| TemplateError::new(name, *line, message.as_str()))?;
                     let pairs: Vec<(Value, Value)> = match value {
                         Value::Null => Vec::new(),
-                        Value::Array(items) => {
-                            items.into_iter().enumerate().map(|(index, item)| (Value::Int(index as i64), item)).collect()
+                        Value::Array(items) => items
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, item)| (Value::Int(index as i64), item))
+                            .collect(),
+                        Value::Object(entries) => entries
+                            .into_iter()
+                            .map(|(key, value)| (Value::String(key), value))
+                            .collect(),
+                        _ => {
+                            return Err(TemplateError::new(
+                                name,
+                                *line,
+                                "can only loop over a list or an object",
+                            ))
                         }
-                        Value::Object(entries) => {
-                            entries.into_iter().map(|(key, value)| (Value::String(key), value)).collect()
-                        }
-                        _ => return Err(TemplateError::new(name, *line, "can only loop over a list or an object")),
                     };
                     if pairs.is_empty() {
-                        self.render_nodes(name, otherwise.as_slice(), scope, overrides, out, depth)?;
+                        self.render_nodes(
+                            name,
+                            otherwise.as_slice(),
+                            scope,
+                            overrides,
+                            out,
+                            depth,
+                        )?;
                         continue;
                     }
                     let count = pairs.len();
@@ -875,20 +1040,33 @@ impl Templates {
                             scope.locals.push((key_name.clone(), pair_key));
                         }
                         scope.locals.push((item.clone(), pair_value));
-                        let result = self.render_nodes(name, body.as_slice(), scope, overrides, out, depth);
+                        let result =
+                            self.render_nodes(name, body.as_slice(), scope, overrides, out, depth);
                         scope.locals.truncate(mark);
                         result?;
                     }
                 }
-                Node::Include { name: included, line } => {
-                    self.render_template(included.as_str(), scope, &HashMap::new(), out, depth + 1, Some((name, *line)))?;
+                Node::Include {
+                    name: included,
+                    line,
+                } => {
+                    self.render_template(
+                        included.as_str(),
+                        scope,
+                        &HashMap::new(),
+                        out,
+                        depth + 1,
+                        Some((name, *line)),
+                    )?;
                 }
                 Node::Block { name: block, body } => match overrides.get(block.as_str()) {
                     Some((owner, nodes)) => {
                         let owner = owner.to_string();
                         self.render_nodes(owner.as_str(), nodes, scope, overrides, out, depth)?
                     }
-                    None => self.render_nodes(name, body.as_slice(), scope, overrides, out, depth)?,
+                    None => {
+                        self.render_nodes(name, body.as_slice(), scope, overrides, out, depth)?
+                    }
                 },
             }
         }
@@ -903,7 +1081,10 @@ impl Context {
         let result = match &self.shared().templates {
             Some(templates) => templates.render(name, &data),
             None => {
-                eprintln!("[rattle-web] render({}) but no templates are loaded; call app.templates(..)", name);
+                eprintln!(
+                    "[rattle-web] render({}) but no templates are loaded; call app.templates(..)",
+                    name
+                );
                 return Err(HttpError::internal("template error"));
             }
         };
@@ -935,19 +1116,46 @@ mod tests {
     #[test]
     fn outputs_and_escapes() {
         let data = crate::json!({"name": "<Ada & co>", "n": 3, "user": {"tags": ["x", "y"]}});
-        assert_eq!(render("Hi {{ name }}!", data.clone()), "Hi &lt;Ada &amp; co&gt;!");
+        assert_eq!(
+            render("Hi {{ name }}!", data.clone()),
+            "Hi &lt;Ada &amp; co&gt;!"
+        );
         assert_eq!(render("{{{ name }}}", data.clone()), "<Ada & co>");
-        assert_eq!(render("{{ n }} {{ user.tags.1 }} {{ missing }}.", data.clone()), "3 y .");
+        assert_eq!(
+            render("{{ n }} {{ user.tags.1 }} {{ missing }}.", data.clone()),
+            "3 y ."
+        );
         assert_eq!(render("a{# a comment #}b", data), "ab");
     }
 
     #[test]
     fn conditions() {
         let data = crate::json!({"role": "admin", "items": [], "count": 0, "ok": true});
-        assert_eq!(render("{% if role == \"admin\" %}A{% else %}B{% endif %}", data.clone()), "A");
-        assert_eq!(render("{% if items %}A{% elif count %}B{% elif ok %}C{% endif %}", data.clone()), "C");
-        assert_eq!(render("{% if not items and ok %}Y{% endif %}", data.clone()), "Y");
-        assert_eq!(render("{% if count != 0 or role != 'admin' %}Y{% else %}N{% endif %}", data), "N");
+        assert_eq!(
+            render(
+                "{% if role == \"admin\" %}A{% else %}B{% endif %}",
+                data.clone()
+            ),
+            "A"
+        );
+        assert_eq!(
+            render(
+                "{% if items %}A{% elif count %}B{% elif ok %}C{% endif %}",
+                data.clone()
+            ),
+            "C"
+        );
+        assert_eq!(
+            render("{% if not items and ok %}Y{% endif %}", data.clone()),
+            "Y"
+        );
+        assert_eq!(
+            render(
+                "{% if count != 0 or role != 'admin' %}Y{% else %}N{% endif %}",
+                data
+            ),
+            "N"
+        );
     }
 
     #[test]
@@ -957,20 +1165,38 @@ mod tests {
             render("{% for p in posts %}{{ loop.index }}{{ p.t }}{% if not loop.last %},{% endif %}{% endfor %}", data.clone()),
             "1a,2b,3c"
         );
-        assert_eq!(render("{% for k, v in map %}{{ k }}={{ v }}{% endfor %}", data.clone()), "x=1");
-        assert_eq!(render("{% for p in nothing %}x{% else %}empty{% endfor %}", data), "empty");
+        assert_eq!(
+            render(
+                "{% for k, v in map %}{{ k }}={{ v }}{% endfor %}",
+                data.clone()
+            ),
+            "x=1"
+        );
+        assert_eq!(
+            render("{% for p in nothing %}x{% else %}empty{% endfor %}", data),
+            "empty"
+        );
     }
 
     #[test]
     fn filters() {
         let data = crate::json!({"s": "  Hello  ", "list": ["a", "b"], "t": 0, "html": "<b>"});
         assert_eq!(render("{{ s | trim | upper }}", data.clone()), "HELLO");
-        assert_eq!(render("{{ list | length }} {{ list | join(\"-\") }}", data.clone()), "2 a-b");
+        assert_eq!(
+            render("{{ list | length }} {{ list | join(\"-\") }}", data.clone()),
+            "2 a-b"
+        );
         assert_eq!(render("{{ none | default(\"x\") }}", data.clone()), "x");
-        assert_eq!(render("{{ t | date }}", data.clone()), "1970-01-01T00:00:00Z");
+        assert_eq!(
+            render("{{ t | date }}", data.clone()),
+            "1970-01-01T00:00:00Z"
+        );
         assert_eq!(render("{{ s | trim | truncate(3) }}", data.clone()), "Hel…");
         assert_eq!(render("{{{ list | json }}}", data.clone()), "[\"a\",\"b\"]");
-        assert_eq!(render("{{ html | json }}", data), "&quot;\\u003cb\\u003e&quot;");
+        assert_eq!(
+            render("{{ html | json }}", data),
+            "&quot;\\u003cb\\u003e&quot;"
+        );
     }
 
     #[test]
@@ -980,7 +1206,9 @@ mod tests {
         templates.add("page.html", "{% extends \"base.html\" %}{% block body %}[{% block inner %}page{% endblock %}]{% endblock %}").unwrap();
         templates.add("post.html", "{% extends \"page.html\" %}{% block title %}{{ title }}{% endblock %}{% block inner %}{% include \"foot.html\" %}{% endblock %}").unwrap();
         templates.add("foot.html", "by {{ author }}").unwrap();
-        let html = templates.render("post.html", &crate::json!({"title": "Hi", "author": "Ada"})).unwrap();
+        let html = templates
+            .render("post.html", &crate::json!({"title": "Hi", "author": "Ada"}))
+            .unwrap();
         assert_eq!(html, "<title>Hi</title><main>[by Ada]</main>");
         let html = templates.render("page.html", &crate::json!({})).unwrap();
         assert_eq!(html, "<title>Site</title><main>[page]</main>");
@@ -989,7 +1217,9 @@ mod tests {
     #[test]
     fn errors_have_lines() {
         let mut templates = Templates::new();
-        let error = templates.add("bad", "line1\n{% if x %}\nno end").unwrap_err();
+        let error = templates
+            .add("bad", "line1\n{% if x %}\nno end")
+            .unwrap_err();
         assert_eq!(error.to_string(), "bad:2: missing {% endif %}");
         let error = templates.add("bad", "a\n\n{{ x | nope }}").unwrap_err();
         assert_eq!(error.line, 3);
@@ -997,8 +1227,16 @@ mod tests {
         assert!(templates.add("bad", "{{ unclosed").is_err());
         templates.add("loop", "{% include \"loop\" %}").unwrap();
         assert!(templates.render("loop", &Value::Null).is_err());
-        templates.add("missing", "x\n{% include \"nope\" %}").unwrap();
-        assert_eq!(templates.render("missing", &Value::Null).unwrap_err().to_string(), "missing:2: template `nope` not found");
+        templates
+            .add("missing", "x\n{% include \"nope\" %}")
+            .unwrap();
+        assert_eq!(
+            templates
+                .render("missing", &Value::Null)
+                .unwrap_err()
+                .to_string(),
+            "missing:2: template `nope` not found"
+        );
     }
 
     #[test]
@@ -1006,11 +1244,23 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rattle-web-templates-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("posts")).unwrap();
         std::fs::write(dir.join("layout.html"), "<{% block b %}{% endblock %}>").unwrap();
-        std::fs::write(dir.join("posts/show.html"), "{% extends \"layout.html\" %}{% block b %}{{ x }}{% endblock %}").unwrap();
+        std::fs::write(
+            dir.join("posts/show.html"),
+            "{% extends \"layout.html\" %}{% block b %}{{ x }}{% endblock %}",
+        )
+        .unwrap();
         std::fs::write(dir.join(".hidden"), "{% broken").unwrap();
         let templates = Templates::load_dir(dir.to_str().unwrap()).unwrap();
-        assert_eq!(templates.names(), vec!["layout.html".to_string(), "posts/show.html".to_string()]);
-        assert_eq!(templates.render("posts/show.html", &crate::json!({"x": 1})).unwrap(), "<1>");
+        assert_eq!(
+            templates.names(),
+            vec!["layout.html".to_string(), "posts/show.html".to_string()]
+        );
+        assert_eq!(
+            templates
+                .render("posts/show.html", &crate::json!({"x": 1}))
+                .unwrap(),
+            "<1>"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1020,13 +1270,20 @@ mod tests {
         templates.add("hello.html", "<p>{{ name }}</p>").unwrap();
         let mut app = Engine::new();
         app.templates(templates);
-        app.get("/", |c: &mut Context| c.render(200, "hello.html", crate::json!({"name": "Ada"})));
-        app.get("/broken", |c: &mut Context| c.render(200, "nope.html", Value::Null));
+        app.get("/", |c: &mut Context| {
+            c.render(200, "hello.html", crate::json!({"name": "Ada"}))
+        });
+        app.get("/broken", |c: &mut Context| {
+            c.render(200, "nope.html", Value::Null)
+        });
         let client = TestClient::new(app);
         let response = client.get("/");
         assert_eq!(response.status, 200);
         assert_eq!(response.body_text(), "<p>Ada</p>");
-        assert_eq!(response.headers.get("content-type"), Some("text/html; charset=utf-8"));
+        assert_eq!(
+            response.headers.get("content-type"),
+            Some("text/html; charset=utf-8")
+        );
         assert_eq!(client.get("/broken").status, 500);
     }
 }

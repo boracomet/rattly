@@ -202,6 +202,122 @@ fn create_post(c: &mut Context) -> HandlerResult {
 }
 ```
 
+### CRUD in three lines
+
+```rust
+let books: Arc<Store<Book>> = Arc::new(Store::open("data/books.json")?);   // or Store::memory()
+let mut api = app.group("/api");
+resource(&mut api, "/books", crud_json(books).validate(validate_book));
+```
+
+That gives `GET /api/books` (paged with `?page=` and `?per_page=`), `POST /api/books`,
+`GET`, `PUT`, `PATCH` and `DELETE /api/books/:id`. Implement the `Resource` trait yourself when
+you need more control.
+
+### Validation
+
+```rust
+fn validate_book(book: &Book) -> Result<(), HttpError> {
+    let mut v = Validator::new();
+    v.required("title", book.title.as_str())
+        .max_len("title", book.title.as_str(), 200)
+        .range("year", book.year as i64, 0, 2100);
+    v.finish()      // 422 {"error":"invalid fields","details":{"title":["is required"]}}
+}
+```
+
+### Sessions, sign-in and CSRF
+
+```rust
+app.use_middleware(sessions(SessionConfig::new(secret, Arc::new(MemoryStore::new()))));
+app.use_middleware(load_identity_from_session());
+app.use_middleware(csrf());
+
+app.post("/login", |c: &mut Context| -> HandlerResult {
+    let form = c.form()?;
+    // ... look the user up and check verify_password(password, &user.password_hash)
+    login(c, Identity::new("42", "Ada", &["editor"]));   // a new session id, against fixation
+    c.session().set_flash("notice", "Welcome back!");
+    c.redirect(303, "/");
+    Ok(())
+});
+```
+
+Session cookies are signed with HMAC-SHA256, `HttpOnly` and `SameSite=Lax`. Passwords are hashed
+with PBKDF2-HMAC-SHA256 (`hash_password`, `verify_password`). Forms that change state need the
+token from `c.csrf_token()` in a `_csrf` field, or an `X-CSRF-Token` header.
+
+### JWT for APIs
+
+```rust
+let jwt = Jwt::new(secret);
+let token = jwt.sign_identity(&identity, 3600);       // after checking a password
+
+let mut api = app.group("/api");
+api.use_middleware(jwt_auth(jwt));                   // 401 without a valid Bearer token
+api.get("/me", |c: &mut Context| -> HandlerResult {
+    let me = c.require_identity()?;
+    c.json(200, json!({"id": me.id, "roles": me.roles}));
+    Ok(())
+});
+```
+
+Only HS256 is accepted, so tokens that claim `alg: none` or another algorithm are refused.
+
+### Roles and permissions
+
+```rust
+let rbac = Arc::new(
+    Rbac::new()
+        .role("reader", &["posts:read"])
+        .role("editor", &["posts:write"])
+        .inherit("editor", "reader")        // editors can do what readers can
+        .role("admin", &["*"]),
+);
+
+admin.use_middleware(require_role("admin"));                            // 401, or 403
+posts.use_middleware(require_permission(rbac.clone(), "posts:write"));
+if c.can(&rbac, "posts:delete") { /* ... */ }
+```
+
+For rules about ownership ("only the author may edit this post"), implement `Policy<T>` and
+call `authorize(c, &policy, "edit", &post)?`.
+
+### Templates
+
+```rust
+app.templates(Templates::load_dir("templates")?);
+app.get("/", |c: &mut Context| c.render(200, "index.html", json!({"posts": posts})));
+```
+
+```html
+{% extends "layout.html" %}
+{% block content %}
+  {% for post in posts %}
+    <h2>{{ post.title }}</h2>                  {# escaped #}
+    <p>{{ post.body | truncate(180) }}</p>
+  {% else %}
+    <p>No posts yet.</p>
+  {% endfor %}
+{% endblock %}
+```
+
+Output is HTML-escaped unless you use `{{{ raw }}}`. There are `if`/`elif`/`else`, `for` with
+`loop.index`, `include`, `extends` and `block`, and the filters `upper`, `lower`, `trim`,
+`length`, `default`, `json`, `date`, `truncate` and `join`.
+
+### Forms, uploads and static files
+
+```rust
+let name = c.form_value("name");                          // urlencoded or multipart
+let upload = c.multipart()?;
+if let Some(file) = upload.file("avatar") {
+    file.save_to("uploads")?;                             // never escapes the folder
+}
+
+app.static_dir("/static", "public");                      // ETag, 304, safe paths
+```
+
 ### Testing
 
 ```rust

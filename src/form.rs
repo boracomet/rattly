@@ -51,13 +51,23 @@ impl UploadedFile {
         std::fs::create_dir_all(dir)?;
         let name = sanitize_filename(name);
         let (stem, extension) = match name.as_str().rfind('.') {
-            Some(at) if at > 0 => (name.as_str()[..at].to_string(), name.as_str()[at..].to_string()),
+            Some(at) if at > 0 => (
+                name.as_str()[..at].to_string(),
+                name.as_str()[at..].to_string(),
+            ),
             _ => (name.clone(), String::new()),
         };
         for attempt in 0..1000u32 {
-            let candidate = if attempt == 0 { name.clone() } else { format!("{}-{}{}", stem, attempt, extension) };
+            let candidate = if attempt == 0 {
+                name.clone()
+            } else {
+                format!("{}-{}{}", stem, attempt, extension)
+            };
             let path = Path::new(dir).join(candidate.as_str());
-            let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path);
+            let file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path);
             match file {
                 Ok(mut file) => {
                     use std::io::Write;
@@ -68,7 +78,10 @@ impl UploadedFile {
                 Err(error) => return Err(error),
             }
         }
-        Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "too many files of that name"))
+        Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "too many files of that name",
+        ))
     }
 }
 
@@ -154,7 +167,11 @@ fn header_param(value: &str, name: &str) -> Option<String> {
         } else {
             let end = rest.find(';').unwrap_or(rest.len());
             parsed = rest[..end].trim().to_string();
-            rest = if end < rest.len() { &rest[end + 1..] } else { "" };
+            rest = if end < rest.len() {
+                &rest[end + 1..]
+            } else {
+                ""
+            };
         }
         if key.eq_ignore_ascii_case(name) {
             return Some(parsed);
@@ -179,7 +196,8 @@ fn find(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
 
 /// Parses a multipart body with its boundary.
 pub fn parse_multipart(body: &[u8], boundary: &str) -> Result<Multipart, HttpError> {
-    let bad = |reason: &str| HttpError::bad_request(format!("bad multipart body: {}", reason).as_str());
+    let bad =
+        |reason: &str| HttpError::bad_request(format!("bad multipart body: {}", reason).as_str());
     if boundary.is_empty() || boundary.len() > 70 {
         return Err(bad("a bad boundary"));
     }
@@ -240,7 +258,12 @@ pub fn parse_multipart(body: &[u8], boundary: &str) -> Result<Multipart, HttpErr
             Some(disposition) => disposition,
             None => return Err(bad("a part with no Content-Disposition")),
         };
-        if !disposition.as_str().trim_start().to_ascii_lowercase().starts_with("form-data") {
+        if !disposition
+            .as_str()
+            .trim_start()
+            .to_ascii_lowercase()
+            .starts_with("form-data")
+        {
             return Err(bad("a part that isn't form-data"));
         }
         let field = match header_param(disposition.as_str(), "name") {
@@ -352,15 +375,24 @@ mod tests {
 
     #[test]
     fn rejects_bad_multipart() {
-        assert!(parse_multipart(b"--a\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nno end", "a").is_err());
+        assert!(parse_multipart(
+            b"--a\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nno end",
+            "a"
+        )
+        .is_err());
         assert!(parse_multipart(b"nothing here", "a").is_err());
         assert!(parse_multipart(b"--a\r\nX: y\r\n\r\nv\r\n--a--", "a").is_err());
         let mut many = Vec::new();
         for _ in 0..300 {
-            many.extend_from_slice(b"--a\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nv\r\n");
+            many.extend_from_slice(
+                b"--a\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nv\r\n",
+            );
         }
         many.extend_from_slice(b"--a--");
-        assert_eq!(parse_multipart(many.as_slice(), "a").unwrap_err().status, 413);
+        assert_eq!(
+            parse_multipart(many.as_slice(), "a").unwrap_err().status,
+            413
+        );
     }
 
     #[test]
@@ -406,28 +438,58 @@ mod tests {
         app.post("/form", |c: &mut Context| -> crate::error::HandlerResult {
             let form = c.form()?;
             let again = c.form_value("name").unwrap_or_default();
-            c.string(200, format!("{}|{}|{}", form.get("name").unwrap_or(""), again, form.get_all("x").len()).as_str());
+            c.string(
+                200,
+                format!(
+                    "{}|{}|{}",
+                    form.get("name").unwrap_or(""),
+                    again,
+                    form.get_all("x").len()
+                )
+                .as_str(),
+            );
             Ok(())
         });
         app.post("/bind", |c: &mut Context| -> crate::error::HandlerResult {
             let signup: Signup = c.bind_form()?;
-            c.string(200, format!("{} {:?} {:?}", signup.name, signup.email, signup.tags).as_str());
+            c.string(
+                200,
+                format!("{} {:?} {:?}", signup.name, signup.email, signup.tags).as_str(),
+            );
             Ok(())
         });
-        app.post("/upload", |c: &mut Context| -> crate::error::HandlerResult {
-            let form = c.multipart()?;
-            let file = form.file("photo").ok_or_else(|| HttpError::bad_request("no photo"))?;
-            c.string(200, format!("{} {} {}", form.fields.get("title").unwrap_or(""), file.filename, file.len()).as_str());
-            Ok(())
-        });
+        app.post(
+            "/upload",
+            |c: &mut Context| -> crate::error::HandlerResult {
+                let form = c.multipart()?;
+                let file = form
+                    .file("photo")
+                    .ok_or_else(|| HttpError::bad_request("no photo"))?;
+                c.string(
+                    200,
+                    format!(
+                        "{} {} {}",
+                        form.fields.get("title").unwrap_or(""),
+                        file.filename,
+                        file.len()
+                    )
+                    .as_str(),
+                );
+                Ok(())
+            },
+        );
         let client = TestClient::new(app);
 
-        let response = client.post_form("/form", &[("name", "Ada Lovelace"), ("x", "1"), ("x", "2")]);
+        let response =
+            client.post_form("/form", &[("name", "Ada Lovelace"), ("x", "1"), ("x", "2")]);
         assert_eq!(response.body_text(), "Ada Lovelace|Ada Lovelace|2");
         let response = client.post_form("/bind", &[("name", "Ada"), ("tags", "a"), ("tags", "b")]);
         assert_eq!(response.body_text(), "Ada None [\"a\", \"b\"]");
         assert_eq!(client.post_form("/bind", &[("email", "x")]).status, 422);
-        let response = client.request(Method::Post, "/form").body("text/plain", b"hi").send();
+        let response = client
+            .request(Method::Post, "/form")
+            .body("text/plain", b"hi")
+            .send();
         assert_eq!(response.status, 415);
 
         let response = client
@@ -436,7 +498,10 @@ mod tests {
             .send();
         assert_eq!(response.status, 200);
         assert_eq!(response.body_text(), "Hello, world pass.png 8");
-        let response = client.request(Method::Post, "/form").body("multipart/form-data; boundary=XyZ", BODY).send();
+        let response = client
+            .request(Method::Post, "/form")
+            .body("multipart/form-data; boundary=XyZ", BODY)
+            .send();
         assert_eq!(response.body_text(), "||0");
     }
 }

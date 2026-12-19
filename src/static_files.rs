@@ -17,13 +17,20 @@ pub struct StaticOptions {
 
 impl Default for StaticOptions {
     fn default() -> StaticOptions {
-        StaticOptions { cache_control: "public, max-age=3600".to_string(), index: true }
+        StaticOptions {
+            cache_control: "public, max-age=3600".to_string(),
+            index: true,
+        }
     }
 }
 
 /// The media type of a file, by its extension.
 pub fn mime_type(path: &Path) -> &'static str {
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     match extension.as_str() {
         "html" | "htm" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -61,7 +68,12 @@ fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
         if segment.is_empty() || segment == "." {
             continue;
         }
-        if segment == ".." || segment.starts_with('.') || segment.contains('\\') || segment.contains('\0') || segment.contains(':') {
+        if segment == ".."
+            || segment.starts_with('.')
+            || segment.contains('\\')
+            || segment.contains('\0')
+            || segment.contains(':')
+        {
             return None;
         }
         path.push(segment);
@@ -124,7 +136,10 @@ pub fn serve_dir(dir: &str) -> impl Fn(&mut Context) -> HandlerResult + Send + S
 }
 
 /// [`serve_dir`] with options.
-pub fn serve_dir_with(dir: &str, options: StaticOptions) -> impl Fn(&mut Context) -> HandlerResult + Send + Sync + 'static {
+pub fn serve_dir_with(
+    dir: &str,
+    options: StaticOptions,
+) -> impl Fn(&mut Context) -> HandlerResult + Send + Sync + 'static {
     let root = PathBuf::from(dir);
     move |c: &mut Context| {
         let relative = c.param("path").to_string();
@@ -139,10 +154,11 @@ pub fn serve_dir_with(dir: &str, options: StaticOptions) -> impl Fn(&mut Context
             path.push("index.html");
         }
         // A link inside the folder must not lead out of it.
-        let (canonical_root, canonical) = match (std::fs::canonicalize(&root), std::fs::canonicalize(&path)) {
-            (Ok(root), Ok(path)) => (root, path),
-            _ => return Err(not_found()),
-        };
+        let (canonical_root, canonical) =
+            match (std::fs::canonicalize(&root), std::fs::canonicalize(&path)) {
+                (Ok(root), Ok(path)) => (root, path),
+                _ => return Err(not_found()),
+            };
         if !canonical.starts_with(&canonical_root) {
             return Err(not_found());
         }
@@ -166,7 +182,16 @@ impl Context {
     pub fn attachment(&mut self, path: &str, filename: &str) -> HandlerResult {
         send_file(self, Path::new(path), "no-cache")?;
         let safe = crate::form::sanitize_filename(filename);
-        let ascii: String = safe.chars().map(|c| if c.is_ascii() && c != '"' && c != '\\' { c } else { '_' }).collect();
+        let ascii: String = safe
+            .chars()
+            .map(|c| {
+                if c.is_ascii() && c != '"' && c != '\\' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
         let value = format!(
             "attachment; filename=\"{}\"; filename*=UTF-8''{}",
             ascii,
@@ -208,16 +233,24 @@ mod tests {
         app.static_dir("/static", dir.to_str().unwrap());
         let file = dir.join("css/app.css");
         let file_text = file.to_str().unwrap().to_string();
-        app.get("/download", move |c: &mut Context| c.attachment(file_text.as_str(), "rapor ü.css"));
+        app.get("/download", move |c: &mut Context| {
+            c.attachment(file_text.as_str(), "rapor ü.css")
+        });
         let client = TestClient::new(app);
 
         let response = client.get("/static/css/app.css");
         assert_eq!(response.status, 200);
         assert_eq!(response.body_text(), "body{}");
-        assert_eq!(response.headers.get("content-type"), Some("text/css; charset=utf-8"));
+        assert_eq!(
+            response.headers.get("content-type"),
+            Some("text/css; charset=utf-8")
+        );
         let etag = response.headers.get("etag").unwrap().to_string();
 
-        let cached = client.request(Method::Get, "/static/css/app.css").header("If-None-Match", etag.as_str()).send();
+        let cached = client
+            .request(Method::Get, "/static/css/app.css")
+            .header("If-None-Match", etag.as_str())
+            .send();
         assert_eq!(cached.status, 304);
         assert!(cached.body.is_empty());
 
@@ -226,7 +259,13 @@ mod tests {
         assert_eq!(client.get("/static/../Cargo.toml").status, 404);
         assert_eq!(client.get("/static/css/%2E%2E/%2E%2E/x").status, 404);
         assert_eq!(client.get("/static/missing.js").status, 404);
-        assert_eq!(client.request(Method::Head, "/static/css/app.css").send().status, 200);
+        assert_eq!(
+            client
+                .request(Method::Head, "/static/css/app.css")
+                .send()
+                .status,
+            200
+        );
 
         let download = client.get("/download");
         assert_eq!(
@@ -239,8 +278,14 @@ mod tests {
     #[test]
     fn knows_types() {
         assert_eq!(mime_type(Path::new("a/b.PNG")), "image/png");
-        assert_eq!(mime_type(Path::new("x.unknown")), "application/octet-stream");
-        assert_eq!(safe_join(Path::new("/r"), "a/./b"), Some(PathBuf::from("/r/a/b")));
+        assert_eq!(
+            mime_type(Path::new("x.unknown")),
+            "application/octet-stream"
+        );
+        assert_eq!(
+            safe_join(Path::new("/r"), "a/./b"),
+            Some(PathBuf::from("/r/a/b"))
+        );
         assert_eq!(safe_join(Path::new("/r"), "a/../b"), None);
     }
 }

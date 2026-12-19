@@ -21,9 +21,11 @@ path = "examples/hello/src/main.rs"
 [[example]]
 name = "rest_api"
 path = "examples/rest_api/src/main.rs"
+test = true
 
 [[example]]
 name = "blog"
 path = "examples/blog/src/main.rs"
+test = true
 
 [dependencies]

@@ -32,15 +32,24 @@ impl<T: ToJson> ToJson for Record<T> {
         match self.data.to_json() {
             Value::Object(fields) => {
                 for (key, value) in fields {
-                    if key.as_str() != "id" && key.as_str() != "created_at" && key.as_str() != "updated_at" {
+                    if key.as_str() != "id"
+                        && key.as_str() != "created_at"
+                        && key.as_str() != "updated_at"
+                    {
                         entries.push((key, value));
                     }
                 }
             }
             other => entries.push(("data".to_string(), other)),
         }
-        entries.push(("created_at".to_string(), Value::String(crate::time::iso_date(self.created_at))));
-        entries.push(("updated_at".to_string(), Value::String(crate::time::iso_date(self.updated_at))));
+        entries.push((
+            "created_at".to_string(),
+            Value::String(crate::time::iso_date(self.created_at)),
+        ));
+        entries.push((
+            "updated_at".to_string(),
+            Value::String(crate::time::iso_date(self.updated_at)),
+        ));
         Value::Object(entries)
     }
 }
@@ -58,7 +67,10 @@ pub struct Page<T> {
 impl<T: ToJson> ToJson for Page<T> {
     fn to_json(&self) -> Value {
         Value::Object(vec![
-            ("items".to_string(), Value::Array(self.items.iter().map(|item| item.to_json()).collect())),
+            (
+                "items".to_string(),
+                Value::Array(self.items.iter().map(|item| item.to_json()).collect()),
+            ),
             ("total".to_string(), Value::Int(self.total as i64)),
             ("page".to_string(), Value::Int(self.page as i64)),
             ("per_page".to_string(), Value::Int(self.per_page as i64)),
@@ -85,13 +97,22 @@ fn invalid(error: JsonError) -> io::Error {
 impl<T: ToJson + FromJson + Clone> Store<T> {
     /// A store that lives only in memory.
     pub fn memory() -> Store<T> {
-        Store { inner: Mutex::new(Inner { next_id: 1, records: BTreeMap::new() }), path: None }
+        Store {
+            inner: Mutex::new(Inner {
+                next_id: 1,
+                records: BTreeMap::new(),
+            }),
+            path: None,
+        }
     }
 
     /// A store saved to a JSON file, which it reads if it exists.
     pub fn open(path: &str) -> io::Result<Store<T>> {
         let path_buf = PathBuf::from(path);
-        let mut inner = Inner { next_id: 1, records: BTreeMap::new() };
+        let mut inner = Inner {
+            next_id: 1,
+            records: BTreeMap::new(),
+        };
         if path_buf.exists() {
             let text = std::fs::read_to_string(&path_buf)?;
             let value = crate::json::parse(text.as_str()).map_err(invalid)?;
@@ -105,10 +126,21 @@ impl<T: ToJson + FromJson + Clone> Store<T> {
                 if id >= inner.next_id {
                     inner.next_id = id.saturating_add(1);
                 }
-                inner.records.insert(id, Record { id, created_at, updated_at, data });
+                inner.records.insert(
+                    id,
+                    Record {
+                        id,
+                        created_at,
+                        updated_at,
+                        data,
+                    },
+                );
             }
         }
-        Ok(Store { inner: Mutex::new(inner), path: Some(path_buf) })
+        Ok(Store {
+            inner: Mutex::new(inner),
+            path: Some(path_buf),
+        })
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner<T>> {
@@ -131,8 +163,14 @@ impl<T: ToJson + FromJson + Clone> Store<T> {
             .map(|record| {
                 Value::Object(vec![
                     ("id".to_string(), Value::Int(record.id as i64)),
-                    ("created_at".to_string(), Value::Int(record.created_at as i64)),
-                    ("updated_at".to_string(), Value::Int(record.updated_at as i64)),
+                    (
+                        "created_at".to_string(),
+                        Value::Int(record.created_at as i64),
+                    ),
+                    (
+                        "updated_at".to_string(),
+                        Value::Int(record.updated_at as i64),
+                    ),
                     ("data".to_string(), record.data.to_json()),
                 ])
             })
@@ -158,7 +196,12 @@ impl<T: ToJson + FromJson + Clone> Store<T> {
         let mut inner = self.lock();
         let id = inner.next_id;
         let now = crate::time::unix_now();
-        let record = Record { id, created_at: now, updated_at: now, data };
+        let record = Record {
+            id,
+            created_at: now,
+            updated_at: now,
+            data,
+        };
         inner.next_id = id.saturating_add(1);
         inner.records.insert(id, record.clone());
         if let Err(error) = self.save(&inner) {
@@ -184,12 +227,21 @@ impl<T: ToJson + FromJson + Clone> Store<T> {
 
     /// The records whose data satisfies `predicate`.
     pub fn find<P: Fn(&T) -> bool>(&self, predicate: P) -> Vec<Record<T>> {
-        self.lock().records.values().filter(|record| predicate(&record.data)).cloned().collect()
+        self.lock()
+            .records
+            .values()
+            .filter(|record| predicate(&record.data))
+            .cloned()
+            .collect()
     }
 
     /// The first record whose data satisfies `predicate`.
     pub fn find_one<P: Fn(&T) -> bool>(&self, predicate: P) -> Option<Record<T>> {
-        self.lock().records.values().find(|record| predicate(&record.data)).cloned()
+        self.lock()
+            .records
+            .values()
+            .find(|record| predicate(&record.data))
+            .cloned()
     }
 
     /// Replaces a record's data. `None` if there is no such record.
@@ -236,10 +288,26 @@ impl<T: ToJson + FromJson + Clone> Store<T> {
         let page = page.max(1);
         let inner = self.lock();
         let total = inner.records.len();
-        let pages = if total == 0 { 1 } else { (total - 1) / per_page + 1 };
+        let pages = if total == 0 {
+            1
+        } else {
+            (total - 1) / per_page + 1
+        };
         let skip = (page - 1).saturating_mul(per_page);
-        let items = inner.records.values().skip(skip).take(per_page).cloned().collect();
-        Page { items, total, page, per_page, pages }
+        let items = inner
+            .records
+            .values()
+            .skip(skip)
+            .take(per_page)
+            .cloned()
+            .collect();
+        Page {
+            items,
+            total,
+            page,
+            per_page,
+            pages,
+        }
     }
 }
 
@@ -256,7 +324,10 @@ mod tests {
     }
 
     fn note(text: &str) -> Note {
-        Note { text: text.to_string(), done: false }
+        Note {
+            text: text.to_string(),
+            done: false,
+        }
     }
 
     #[test]
@@ -277,7 +348,11 @@ mod tests {
         let json = store.get(3).unwrap().to_json();
         assert_eq!(json.get("id"), Some(&Value::Int(3)));
         assert_eq!(json.get("text").and_then(|v| v.as_str()), Some("c"));
-        assert!(json.get("created_at").and_then(|v| v.as_str()).unwrap().ends_with('Z'));
+        assert!(json
+            .get("created_at")
+            .and_then(|v| v.as_str())
+            .unwrap()
+            .ends_with('Z'));
     }
 
     #[test]

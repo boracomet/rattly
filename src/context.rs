@@ -148,7 +148,9 @@ impl Context {
     pub fn param_as<T: FromStr>(&self, name: &str) -> Result<T, HttpError> {
         match self.param(name).parse::<T>() {
             Ok(value) => Ok(value),
-            Err(_) => Err(HttpError::bad_request(format!("invalid path parameter `{}`", name).as_str())),
+            Err(_) => Err(HttpError::bad_request(
+                format!("invalid path parameter `{}`", name).as_str(),
+            )),
         }
     }
 
@@ -182,14 +184,20 @@ impl Context {
             None => Ok(None),
             Some(text) => match text.as_str().parse::<T>() {
                 Ok(value) => Ok(Some(value)),
-                Err(_) => Err(HttpError::bad_request(format!("invalid query parameter `{}`", name).as_str())),
+                Err(_) => Err(HttpError::bad_request(
+                    format!("invalid query parameter `{}`", name).as_str(),
+                )),
             },
         }
     }
 
     /// Every value of a repeated query parameter, as `?tag=a&tag=b`.
     pub fn query_all(&mut self, name: &str) -> Vec<String> {
-        self.query_values().get_all(name).iter().map(|value| value.to_string()).collect()
+        self.query_values()
+            .get_all(name)
+            .iter()
+            .map(|value| value.to_string())
+            .collect()
     }
 
     /// All query parameters.
@@ -219,8 +227,14 @@ impl Context {
             return Err(HttpError::bad_request("expected a JSON body"));
         }
         let kind = self.request.content_type();
-        if !kind.is_empty() && kind.as_str() != "application/json" && !kind.as_str().ends_with("+json") {
-            return Err(HttpError::new(415, "expected Content-Type: application/json"));
+        if !kind.is_empty()
+            && kind.as_str() != "application/json"
+            && !kind.as_str().ends_with("+json")
+        {
+            return Err(HttpError::new(
+                415,
+                "expected Content-Type: application/json",
+            ));
         }
         crate::json::parse_bytes(self.request.body.as_slice()).map_err(HttpError::from)
     }
@@ -318,7 +332,11 @@ impl Context {
 
     /// Sends plain text.
     pub fn string(&mut self, status: u16, text: &str) {
-        self.data(status, "text/plain; charset=utf-8", text.as_bytes().to_vec());
+        self.data(
+            status,
+            "text/plain; charset=utf-8",
+            text.as_bytes().to_vec(),
+        );
     }
 
     /// Sends HTML.

@@ -34,7 +34,12 @@ impl Default for Sha256 {
 
 impl Sha256 {
     pub fn new() -> Sha256 {
-        Sha256 { state: INITIAL, buffer: [0u8; 64], buffered: 0, length: 0 }
+        Sha256 {
+            state: INITIAL,
+            buffer: [0u8; 64],
+            buffered: 0,
+            length: 0,
+        }
     }
 
     fn compress(state: &mut [u32; 8], block: &[u8]) {
@@ -48,7 +53,10 @@ impl Sha256 {
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
         }
         let mut a = state[0];
         let mut b = state[1];
@@ -61,7 +69,11 @@ impl Sha256 {
         for i in 0..64 {
             let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
             let choose = (e & f) ^ (!e & g);
-            let t1 = h.wrapping_add(s1).wrapping_add(choose).wrapping_add(K[i]).wrapping_add(w[i]);
+            let t1 = h
+                .wrapping_add(s1)
+                .wrapping_add(choose)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let majority = (a & b) ^ (a & c) ^ (b & c);
             let t2 = s0.wrapping_add(majority);
@@ -112,7 +124,11 @@ impl Sha256 {
         let bits = self.length.wrapping_mul(8);
         let mut padding = [0u8; 72];
         padding[0] = 0x80;
-        let pad_length = if self.buffered < 56 { 56 - self.buffered } else { 120 - self.buffered };
+        let pad_length = if self.buffered < 56 {
+            56 - self.buffered
+        } else {
+            120 - self.buffered
+        };
         let length_bytes = bits.to_be_bytes();
         padding[pad_length..pad_length + 8].copy_from_slice(&length_bytes);
         let total = pad_length + 8;
@@ -218,10 +234,18 @@ mod tests {
 
     #[test]
     fn sha256_vectors() {
-        assert_eq!(hex_encode(&sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        assert_eq!(hex_encode(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(
-            hex_encode(&sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            hex_encode(&sha256(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hex_encode(&sha256(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            hex_encode(&sha256(
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+            )),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
         let million = vec![b'a'; 1_000_000];
@@ -238,7 +262,12 @@ mod tests {
             let mut hasher = Sha256::new();
             hasher.update(&data[..split]);
             hasher.update(&data[split..]);
-            assert_eq!(hasher.finalize(), sha256(data.as_slice()), "split at {}", split);
+            assert_eq!(
+                hasher.finalize(),
+                sha256(data.as_slice()),
+                "split at {}",
+                split
+            );
         }
     }
 
@@ -253,7 +282,10 @@ mod tests {
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
         );
         assert_eq!(
-            hex_encode(&hmac_sha256(&[0xaa; 131], b"Test Using Larger Than Block-Size Key - Hash Key First")),
+            hex_encode(&hmac_sha256(
+                &[0xaa; 131],
+                b"Test Using Larger Than Block-Size Key - Hash Key First"
+            )),
             "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
         );
         let mac = Hmac::new(b"Jefe");
@@ -278,7 +310,13 @@ mod tests {
         );
         assert_eq!(
             hex_encode(
-                pbkdf2_sha256(b"passwordPASSWORDpassword", b"saltSALTsaltSALTsaltSALTsaltSALTsalt", 4096, 40).as_slice()
+                pbkdf2_sha256(
+                    b"passwordPASSWORDpassword",
+                    b"saltSALTsaltSALTsaltSALTsaltSALTsalt",
+                    4096,
+                    40
+                )
+                .as_slice()
             ),
             "348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c4e2a1fb8dd53e1c635518c7dac47e9"
         );

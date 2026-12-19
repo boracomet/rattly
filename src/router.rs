@@ -36,7 +36,9 @@ pub struct Found<'a> {
 }
 
 fn segments(path: &str) -> Vec<&str> {
-    path.split('/').filter(|segment| !segment.is_empty()).collect()
+    path.split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect()
 }
 
 /// Joins a group's prefix and a route's path into one clean pattern.
@@ -75,7 +77,10 @@ impl Router {
     }
 
     fn tree(&self, method: Method) -> Option<&Node> {
-        self.trees.iter().find(|(m, _)| *m == method).map(|(_, node)| node)
+        self.trees
+            .iter()
+            .find(|(m, _)| *m == method)
+            .map(|(_, node)| node)
     }
 
     /// Adds a route. It panics on a pattern that conflicts with an earlier one,
@@ -83,15 +88,24 @@ impl Router {
     pub fn add(&mut self, method: Method, pattern: &str, chain: Vec<usize>) {
         let clean = join_paths("", pattern);
         let parts = segments(clean.as_str());
-        let route = Route { pattern: clean.clone(), chain };
+        let route = Route {
+            pattern: clean.clone(),
+            chain,
+        };
         let mut node = self.tree_mut(method);
         for (index, part) in parts.iter().enumerate() {
             if let Some(name) = part.strip_prefix('*') {
                 if index + 1 != parts.len() {
-                    panic!("rattle-web: in {}, a wildcard must be the last segment", clean);
+                    panic!(
+                        "rattle-web: in {}, a wildcard must be the last segment",
+                        clean
+                    );
                 }
                 if name.is_empty() {
-                    panic!("rattle-web: in {}, a wildcard needs a name, as *path", clean);
+                    panic!(
+                        "rattle-web: in {}, a wildcard needs a name, as *path",
+                        clean
+                    );
                 }
                 if node.wildcard.is_some() {
                     panic!("rattle-web: {} {} is already routed", method, clean);
@@ -119,7 +133,10 @@ impl Router {
                 };
                 continue;
             }
-            let position = node.statics.iter().position(|(segment, _)| segment.as_str() == *part);
+            let position = node
+                .statics
+                .iter()
+                .position(|(segment, _)| segment.as_str() == *part);
             let position = match position {
                 Some(position) => position,
                 None => {
@@ -182,7 +199,11 @@ fn collect(node: &Node, method: Method, out: &mut Vec<(Method, String)>) {
     }
 }
 
-fn find_in<'a>(node: &'a Node, parts: &[&str], params: &mut Vec<(String, String)>) -> Option<&'a Route> {
+fn find_in<'a>(
+    node: &'a Node,
+    parts: &[&str],
+    params: &mut Vec<(String, String)>,
+) -> Option<&'a Route> {
     if parts.is_empty() {
         if let Some(route) = &node.route {
             return Some(route);
@@ -234,21 +255,38 @@ mod tests {
         router
     }
 
-    fn find(router: &Router, method: Method, path: &str) -> Option<(Vec<usize>, Vec<(String, String)>)> {
-        router.find(method, path).map(|found| (found.route.chain.clone(), found.params))
+    fn find(
+        router: &Router,
+        method: Method,
+        path: &str,
+    ) -> Option<(Vec<usize>, Vec<(String, String)>)> {
+        router
+            .find(method, path)
+            .map(|found| (found.route.chain.clone(), found.params))
     }
 
     fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
-        list.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+        list.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
     }
 
     #[test]
     fn matches_in_priority_order() {
         let router = router();
         assert_eq!(find(&router, Method::Get, "/"), Some((vec![0], vec![])));
-        assert_eq!(find(&router, Method::Get, "/users/"), Some((vec![1], vec![])));
-        assert_eq!(find(&router, Method::Get, "/users/new"), Some((vec![2], vec![])));
-        assert_eq!(find(&router, Method::Get, "/users/42"), Some((vec![3], pairs(&[("id", "42")]))));
+        assert_eq!(
+            find(&router, Method::Get, "/users/"),
+            Some((vec![1], vec![]))
+        );
+        assert_eq!(
+            find(&router, Method::Get, "/users/new"),
+            Some((vec![2], vec![]))
+        );
+        assert_eq!(
+            find(&router, Method::Get, "/users/42"),
+            Some((vec![3], pairs(&[("id", "42")])))
+        );
         assert_eq!(
             find(&router, Method::Get, "/users/7/posts/9"),
             Some((vec![4], pairs(&[("id", "7"), ("post", "9")])))
@@ -257,7 +295,10 @@ mod tests {
             find(&router, Method::Get, "/static/css/app.css"),
             Some((vec![5], pairs(&[("path", "css/app.css")])))
         );
-        assert_eq!(find(&router, Method::Get, "/static"), Some((vec![5], pairs(&[("path", "")]))));
+        assert_eq!(
+            find(&router, Method::Get, "/static"),
+            Some((vec![5], pairs(&[("path", "")])))
+        );
         assert_eq!(find(&router, Method::Get, "/nope"), None);
         assert_eq!(find(&router, Method::Delete, "/users"), None);
     }
@@ -267,13 +308,19 @@ mod tests {
         let mut router = Router::new();
         router.add(Method::Get, "/a/b/c", vec![0]);
         router.add(Method::Get, "/a/:x/d", vec![1]);
-        assert_eq!(find(&router, Method::Get, "/a/b/d"), Some((vec![1], pairs(&[("x", "b")]))));
+        assert_eq!(
+            find(&router, Method::Get, "/a/b/d"),
+            Some((vec![1], pairs(&[("x", "b")])))
+        );
     }
 
     #[test]
     fn decodes_slashes_in_params() {
         let router = router();
-        assert_eq!(find(&router, Method::Get, "/users/a%2Fb"), Some((vec![3], pairs(&[("id", "a/b")]))));
+        assert_eq!(
+            find(&router, Method::Get, "/users/a%2Fb"),
+            Some((vec![3], pairs(&[("id", "a/b")])))
+        );
     }
 
     #[test]

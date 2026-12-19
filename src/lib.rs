@@ -61,4 +61,22 @@ pub mod prelude {
     pub use crate::json::{FromJson, JsonError, ToJson, Value};
     pub use crate::middleware::*;
     pub use crate::{json, json_struct};
+
+    pub use crate::auth::{hash_password, require_auth, require_login, verify_password};
+    pub use crate::csrf::csrf;
+    pub use crate::form::{Multipart, UploadedFile};
+    pub use crate::jwt::{jwt_auth, jwt_optional, Jwt};
+    pub use crate::rbac::{
+        authorize, require_any_role, require_permission, require_role, Policy, Rbac,
+    };
+    pub use crate::resource::{crud_json, resource, Resource};
+    pub use crate::session::{
+        load_identity_from_session, login, logout, sessions, MemoryStore, Session, SessionConfig,
+        SessionStore,
+    };
+    pub use crate::static_files::{serve_dir, serve_file};
+    pub use crate::store::{Page, Record, Store};
+    pub use crate::template::Templates;
+    pub use crate::testing::{json_of, TestClient};
+    pub use crate::validate::Validator;
 }
