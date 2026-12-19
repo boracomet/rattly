@@ -1,0 +1,29 @@
+# Development harness only.
+#
+# rattle-web is a Rattle crate (see BUILD.bazel). Rattle's Rust dialect accepts
+# Rust syntax, so the same sources also compile with rustc. Building them with
+# Cargo gives a fast loop for unit tests while the Rattle toolchain, which takes
+# hours to bootstrap, is not at hand. Cargo is not how the crate ships.
+[package]
+name = "rattle_web"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[example]]
+name = "hello"
+path = "examples/hello/src/main.rs"
+
+[[example]]
+name = "rest_api"
+path = "examples/rest_api/src/main.rs"
+
+[[example]]
+name = "blog"
+path = "examples/blog/src/main.rs"
+
+[dependencies]

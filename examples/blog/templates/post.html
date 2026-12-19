@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}{{ post.title }} · Rattly Blog{% endblock %}
+{% block content %}
+  <article>
+    <h1>{{ post.title }}</h1>
+    <p class="muted">by {{ post.author }} · {{ post.created_at | date }}</p>
+    <div class="body">{{ post.body }}</div>
+  </article>
+  <p><a href="/">← All posts</a></p>
+{% endblock %}

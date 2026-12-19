@@ -1,0 +1,12 @@
+"""rattle-web: a web framework for the Rattle language."""
+
+module(name = "rattle_web", version = "0.1.0")
+
+bazel_dep(name = "rattle")
+
+# Rattle is not published to a Bazel registry yet. Point this at your checkout
+# of https://github.com/anthropics/rattle (the `rattle/` folder inside it).
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",
+)

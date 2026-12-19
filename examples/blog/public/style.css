@@ -1,0 +1,27 @@
+:root { --fg: #1f1a17; --muted: #6b645e; --line: #e7e2dc; --bg: #fbfaf8; --accent: #3c7240; --danger: #b4233a; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); }
+.top { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.5rem; border-bottom: 1px solid var(--line); background: #fff; }
+.brand { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--fg); text-decoration: none; }
+nav { display: flex; align-items: center; gap: 1rem; }
+main { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 2rem; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.card h2 { margin: 0 0 .25rem; font-size: 1.25rem; }
+.muted { color: var(--muted); }
+.flash { background: #eaf4e4; border: 1px solid #c9e2bd; padding: .5rem .75rem; border-radius: .5rem; }
+.error { color: var(--danger); }
+.form { display: grid; gap: .75rem; }
+label { display: grid; gap: .25rem; font-weight: 600; }
+label.check { display: flex; gap: .5rem; align-items: center; font-weight: 400; }
+input, textarea { font: inherit; padding: .5rem .625rem; border: 1px solid var(--line); border-radius: .5rem; }
+button, .button { font: inherit; background: var(--accent); color: #fff; border: 0; border-radius: .5rem; padding: .5rem 1rem; cursor: pointer; text-decoration: none; display: inline-block; }
+button.link { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button.danger { color: var(--danger); }
+form.inline { display: inline; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+td.actions { display: flex; gap: .75rem; justify-content: flex-end; }
+.body { white-space: pre-wrap; }

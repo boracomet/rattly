@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Sign in · Rattly Blog{% endblock %}
+{% block content %}
+  <h1>Sign in</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login" class="card form">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label>Username <input name="username" value="{{ username }}" autocomplete="username" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+  <p class="muted">Demo accounts: <code>admin</code> / <code>admin-pass</code> (everything),
+  <code>editor</code> / <code>editor-pass</code> (posts), <code>reader</code> / <code>reader-pass</code> (read only).</p>
+{% endblock %}

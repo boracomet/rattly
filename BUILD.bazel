@@ -1,0 +1,18 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+# The framework itself. Its root is src/lib.rs, written in Rattle's Rust dialect.
+#
+# `proved = False` for now: the crate reaches parts of `std` (networking,
+# threads) whose modules have no proofs yet, so it can't get a verdict.
+# Turning proofs on, module by module, is on the roadmap.
+rattle_library(
+    name = "rattle_web",
+    deps = ["@rattle//library/std"],
+    proved = False,
+)
+
+rattle_test(
+    name = "rattle_web_test",
+    crate = ":rattle_web",
+    proved = False,
+)

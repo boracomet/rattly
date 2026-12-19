@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Admin · Rattly Blog{% endblock %}
+{% block content %}
+  <div class="row">
+    <h1>Posts</h1>
+    <a class="button" href="/admin/posts/new">New post</a>
+  </div>
+  <table>
+    <thead><tr><th>Title</th><th>Author</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for post in posts %}
+      <tr>
+        <td><a href="/posts/{{ post.id }}">{{ post.title }}</a></td>
+        <td>{{ post.author }}</td>
+        <td>{% if post.published %}Published{% else %}<span class="muted">Draft</span>{% endif %}</td>
+        <td class="actions">
+          <a href="/admin/posts/{{ post.id }}/edit">Edit</a>
+          {% if can_delete %}
+          <form method="post" action="/admin/posts/{{ post.id }}/delete" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <button class="link danger">Delete</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">No posts yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

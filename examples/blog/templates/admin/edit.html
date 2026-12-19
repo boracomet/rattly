@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}{% if post.id %}Edit post{% else %}New post{% endif %} · Rattly Blog{% endblock %}
+{% block content %}
+  <h1>{% if post.id %}Edit post{% else %}New post{% endif %}</h1>
+  {% if errors %}
+    <ul class="error">{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+  {% endif %}
+  <form method="post" action="{{ action }}" class="card form">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label>Title <input name="title" value="{{ post.title }}" required maxlength="120"></label>
+    <label>Body <textarea name="body" rows="10" required>{{ post.body }}</textarea></label>
+    <label class="check"><input type="checkbox" name="published" value="on" {% if post.published %}checked{% endif %}> Published</label>
+    <button>Save</button>
+  </form>
+  <p><a href="/admin">← Back</a></p>
+{% endblock %}

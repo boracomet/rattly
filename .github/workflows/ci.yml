@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # The Rattle toolchain takes hours to bootstrap, so CI runs the same
+    # sources with rustc, which Rattle's Rust dialect is compatible with.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo build --all-targets
+      - run: cargo test
+      - name: Mascot is up to date
+        run: |
+          python3 assets/mascot/build.py
+          git diff --exit-code assets/mascot

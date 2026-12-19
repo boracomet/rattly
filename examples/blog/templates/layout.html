@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Rattly Blog{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/rattly.svg">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/static/rattly.svg" alt="" width="40"> Rattly Blog</a>
+    <nav>
+      {% if user %}
+        {% if can_write %}<a href="/admin">Admin</a>{% endif %}
+        <span class="muted">{{ user.name }}</span>
+        <form method="post" action="/logout" class="inline">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="link">Sign out</button>
+        </form>
+      {% else %}
+        <a href="/login">Sign in</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% if flash %}<p class="flash">{{ flash }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>Built with <a href="https://github.com/boracomet/rattly">Rattly</a>, a web framework for Rattle.</footer>
+</body>
+</html>
