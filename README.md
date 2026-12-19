@@ -15,6 +15,11 @@
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0">
 </p>
 
+> [!CAUTION]
+> **There is no official Rattly token.** The RATTLY token was not created by me. I did not
+> authorize it and I have no involvement with it. This project does not have an official token.
+> Any coin, token or NFT that uses the Rattly name is unrelated to this repository.
+
 > [!WARNING]
 > **Rattly is in early development.** The API will change, nothing has been audited, and it is
 > not ready for production. [Rattle](https://github.com/anthropics/rattle) itself is a research
